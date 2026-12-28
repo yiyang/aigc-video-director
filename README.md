@@ -1,141 +1,88 @@
-# 智能视频导演系统 (AIGC Video Director)
+# aigc-video-director
 
-基于火山引擎的多智能体视频生成系统，用于制作约30秒短视频成片（分镜拼接自动合成）。
+**确定性程序化视频生产系统**：从一段故事提示词出发，规划精确时间轴、生成结构化分镜、用纯代码渲染矢量画面，再由 FFmpeg 合成 MP4 与 SRT 字幕。
 
+不依赖图像/视频生成 API、不消耗积分、**画面内严格无文字**（字幕走独立 SRT 轨道）。可选的 LLM 后端只用于剧本分镜增强，失败自动降级到本地确定性拆解。
 
-## 核心特性
+## 和上一版的区别
 
-- **多智能体协作架构**：剧本创作、视觉设计、节奏规划和质量检测智能体协同工作
-- **约30秒成片制作**：
-  - 单镜时长：最少4秒，仅允许4/5秒混合（避免过短镜头）
-  - 总时长：目标30秒±2秒容差，系统自动优化镜头数与时长分配
-  - 分镜数量：最多10镜，按节奏风格智能规划
-  - 转场策略：按剧情决定是否尾帧续接
-  - 自动合成：ffmpeg单段合成，默认保留音轨（可配置去音）
-- **12种专业视觉风格**：电影感、写实摄影、漫画风格等
-- **纯视觉叙事**：画面严格无任何文字元素（无字幕/对白框/水印/UI）
+| 上一版 (v4) | 现在 (v5) |
+|---|---|
+| API key 写死在 `config.py` | 密钥只来自 `ARK_API_KEY`，产物与配置输出全部脱敏 |
+| 依赖文件写成 `requirement.txt`，文档与代码不一致 | `pyproject.toml` 统一依赖与打包，`pip install -e .` 即可 |
+| 时长规划只支持 `[4,5]` 硬编码 | 精确 DP 规划器，支持任意合法单镜时长与节奏偏好，保留旧接口 |
+| 依赖外部 Nginx 图片目录与视频生成服务 | 纯 PIL 矢量渲染 + 本地 FFmpeg 合成，完全离线可跑 |
+| 无测试（仅一个手跑脚本）、无类型检查 | 完整 pytest 离线测试集 + `mypy --strict` |
+| 无状态管理 | SQLite WAL checkpoint、事件日志、内容寻址素材台账、可续跑 |
 
 ## 快速开始
 
-### 环境要求
-
-- Python 3.7+
-- FFmpeg（用于视频处理）
-- Nginx（可选，用于图片服务器）
-
-### 安装步骤
-
-1. 克隆项目
-   ```bash
-   git clone https://github.com/yiyang/aigc_video_director.git
-   cd aigc_video_director
-   ```
-
-2. 安装依赖
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-3. 安装系统依赖
-   - Ubuntu/Debian：
-     ```bash
-     sudo apt update
-     sudo apt install ffmpeg nginx
-     ```
-   - macOS：
-     ```bash
-     brew install ffmpeg nginx
-     ```
-
-4. 配置API密钥
-   在`config.py`中配置火山引擎API密钥：
-   ```python
-   VOLC_CONFIG = {
-       "api_key": "your-api-key-here",
-       # 其他配置
-   }
-   ```
-
-5. 运行系统
-   ```bash
-   python main.py
-   ```
-
-## 使用方法
-
-### 交互式运行
-
-1. 启动系统后选择运行模式（交互模式、示例模式或快速测试）
-2. 输入故事信息（主题、梗概、角色描述、视觉风格）
-3. 确认生成设置，系统将自动生成视频
-
-### 代码调用
-
-```python
-from video_generator import VideoGenerator
-from models import StoryInput
-
-# 初始化生成器
-generator = VideoGenerator()
-
-# 准备输入数据
-story_input = StoryInput(
-    theme="故事主题",
-    summary="故事描述",
-    characters="角色信息",
-    style="cinematic",  # 视觉风格
-    output_name="输出名称"
-)
-
-# 生成视频系列
-result = generator.generate_continuous_series(story_input)
+```bash
+pip install -e ".[dev]"
+aigc-director styles                  # 12 种视觉风格
+aigc-director plan --target 30        # 只看时长规划
+aigc-director demo --shots 4          # 离线端到端：真实帧 + SRT + MP4
 ```
 
-## 项目结构
-
-```
-aigc_video_director/
-├── config.py                  # 配置和常量定义
-├── models.py                  # 数据模型定义
-├── utils.py                   # 工具函数集合（含时长规划器、ffmpeg合成）
-├── agents.py                  # 多智能体系统
-├── video_generator.py         # 视频生成核心（含无字兜底校验）
-├── main.py                    # 主程序入口
-├── test_duration_planner.py   # 单元测试（时长分布、音频保留、无字输出）
-├── requirements.txt           # Python依赖
-└── README.md                  # 项目说明
-```
-
-## 配置说明
-
-关键配置项（`config.py` 中 `VIDEO_CONFIG`）：
-
-- `target_total_duration`: 目标总时长（秒），默认30
-- `target_total_tolerance`: 容差范围（秒），默认±2
-- `segment_duration_min`: 单镜最小时长（秒），默认4
-- `segment_duration_options`: 允许的单镜时长选项，默认 `[4, 5]`
-- `max_segments`: 最多分镜数，默认10
-- `force_no_audio`: 合成时是否去音轨，默认 `False`（保留音轨）
-
-## 测试
-
-时长规划器是纯函数，不调用任何 API、不需要 API Key：
+自定义故事：
 
 ```bash
-pip install -r requirement.txt
-python3 test_duration_planner.py
+aigc-director render \
+  --script "雨夜的旧书馆里，艾琳翻开一面古镜，镜中映出的却不是她的倒影。" \
+  --theme "古镜之门" --style dark --rhythm manju --target 30 --max-segments 10
 ```
 
-覆盖的规则：
-- 4/5 秒混合，总时长 30±2 秒
-- 多个 5 秒镜头分散，不堆在片头
-- 漫剧（多切）与电影（少切）的镜头数差异
-- `max_segments` 硬上限、非法单镜时长报错、极短目标退化为单镜
+输出目录（默认 `./outputs/<output_name-or-job_id>/`）：
 
-另两项是人工验收，不随单测跑：
-- 音频保留：默认保留音轨、可配置去音（需本机安装 ffmpeg/ffprobe）
-- 无字输出：提示词兜底补齐"无文字/无字幕/纯画面"约束
+- `frames/shot_001.png` …：纯几何矢量画面，同一输入永远同一画面
+- `clips/shot_001.mp4` …：逐镜定长片段
+- `subtitles.srt`：精确对齐时间轴的旁白字幕
+- `final.mp4` / `final_subtitled.mp4`：合成成片（若 FFmpeg 带 libass 则同时烧录字幕）
+- `manifest.json`：分镜、时间轴、质检分数与全部素材 SHA-256（配置脱敏）
 
-## 许可证
+## 架构
 
-本项目采用 [MIT 许可证](LICENSE)。
+```text
+src/aigc_director/
+├── domain/       Pydantic v2 强类型模型、枚举、异常层次
+├── timeline/     精确 DP 时长规划器、毫秒时间轴、SRT 生成
+├── script/       12 种风格色板/提示词、三幕剧分镜拆解、规则质检、可选 LLM
+├── render/       PIL 矢量分镜帧渲染、FFmpeg 片段/拼接/烧录/尾帧提取
+├── assets/       SHA-256 内容寻址素材注册表
+├── storage/      SQLite WAL 作业 checkpoint 与素材索引
+├── engine/       created → planned → storyboarded → rendering → completed 状态机
+└── cli.py        Typer + Rich 命令行
+```
+
+### 确定性时长规划
+
+`plan_duration()` 在 `[target - tolerance, target + tolerance]` 内用动态规划枚举镜头数与逐镜组合，按「命中容差 → 距目标最近 → 长镜聚集最少 → 节奏偏好」排序，再把长镜头均匀分散，避免堆在片头。`plan_segment_durations()` 保留旧签名兼容调用方。
+
+### 尾帧续接
+
+镜头 `transition=tailframe_continue` 时，渲染器提取上一镜尾帧并与本镜 first frame 按 0.82 权重混合，形成视觉连续性；所有交接帧登记进素材台账。
+
+## 配置
+
+复制 `.env.example` 为 `.env`。全部可选，默认离线运行：
+
+| 变量 | 说明 |
+|---|---|
+| `ARK_API_KEY` | 可选，启用 LLM 剧本增强 |
+| `ARK_API_BASE` / `ARK_CHAT_MODEL` | 模型端点与名称 |
+| `DIRECTOR_DATA_DIR` | SQLite 与素材库目录，默认 `./data` |
+| `DIRECTOR_OUTPUT_DIR` | 产物目录，默认 `./outputs` |
+| `DIRECTOR_TARGET_DURATION` / `DIRECTOR_TOLERANCE` | 目标总时长与容差 |
+| `DIRECTOR_SEGMENT_OPTIONS` | 允许的逐镜时长，默认 `4,5` |
+| `DIRECTOR_FPS` | 帧率，默认 24 |
+
+## 验证
+
+```bash
+python3 -m pytest -q
+python3 -m mypy src
+```
+
+## License
+
+MIT
