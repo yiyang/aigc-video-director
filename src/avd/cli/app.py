@@ -116,6 +116,132 @@ def align(
 
 
 @app.command()
+def draft(
+    project_arg: str,
+    topic: str = typer.Argument(..., help="选题，如「费曼路径积分」"),
+    extra: str = typer.Option("", "--extra", help="补充要求"),
+    lines: int = typer.Option(9, "--lines", help="期望的口播句数"),
+    apply: bool = typer.Option(False, "--apply", help="直接写入工程（否则只打印）"),
+) -> None:
+    """Generate a narration draft from a topic with an LLM.
+
+    The model only proposes the words — shot boundaries and timings still
+    come from the measured voice, so a draft never locks the timeline.
+    """
+    from avd.script.llm import ScriptGenerationError, generate_script
+
+    root, cfg, proj = _project_paths(project_arg)
+    try:
+        result = generate_script(topic, cfg.backends, extra=extra, line_target=lines)
+    except ScriptGenerationError as exc:
+        console.print(f"[red]✗[/red] {exc}")
+        raise typer.Exit(1) from exc
+
+    console.print(f"[green]{result.title or '未命名选题'}[/green]")
+    for idx, line in enumerate(result.lines, start=1):
+        console.print(f"  {idx:>2}. {line}")
+    if result.notes:
+        console.print(f"[muted]{result.notes}[/muted]")
+
+    if apply:
+        script_text = result.to_script()
+        narration, shots = parse_script(
+            script_text,
+            default_source=cfg.sources.default_source,
+            group_lines_per_shot=cfg.timeline.group_lines_per_shot,
+        )
+        if result.shot_titles:
+            for shot, title in zip(shots, result.shot_titles):
+                shot.title = title
+        proj.script = script_text
+        proj.narrations = narration
+        proj.shots = shots
+        build_timeline(proj, cfg)
+        save_project(proj, root / "project.json")
+        console.print(f"[green]已写入[/green] {len(narration)} 句旁白，{len(shots)} 个分镜")
+
+
+@app.command()
+def style(
+    project_arg: str,
+    preset: str | None = typer.Argument(None, help="风格 key，见 avd style --list"),
+    list_styles: bool = typer.Option(False, "--list", help="列出全部风格"),
+    no_palette: bool = typer.Option(False, "--no-palette", help="只切换风格，不改配色"),
+) -> None:
+    """Switch the project's visual direction."""
+    from avd.style.presets import UnknownStyleError, get_style, list_styles as all_styles, style_palette
+
+    if list_styles:
+        for st in all_styles():
+            console.print(f"  [bold]{st.key}[/bold]  {st.name}  [muted]{'/'.join(st.tags)}[/muted]")
+        return
+
+    root, cfg, proj = _project_paths(project_arg)
+    key = preset or cfg.style.preset
+    try:
+        st = get_style(key)
+    except UnknownStyleError as exc:
+        console.print(f"[red]✗[/red] {exc}")
+        raise typer.Exit(1) from exc
+
+    cfg.style.preset = st.key
+    cfg.style.apply_palette = not no_palette
+    save_config(cfg, root / "config.json")
+
+    if not no_palette:
+        proj.style.colors.update(style_palette(st))
+    proj.metadata["style_preset"] = st.key
+    save_project(proj, root / "project.json")
+    console.print(f"[green]已切换风格[/green] {st.name} ({st.key})")
+
+
+@app.command()
+def mix(
+    project_arg: str,
+    shot_id: str = typer.Argument(..., help="目标分镜 id"),
+    asset_id: str | None = typer.Option(None, "--asset", help="作为背景的素材 id"),
+    clear: bool = typer.Option(False, "--clear", help="移除背景，回到纯矢量"),
+    opacity: float = typer.Option(1.0, "--opacity", help="背景不透明度 0-1"),
+    scrim: float = typer.Option(0.35, "--scrim", help="背景蒙版浓度 0-1，保证文字可读"),
+) -> None:
+    """Mix a real or AI image behind a shot's vector layer.
+
+    This is the mixed-source mode: atmosphere from a photo or an AI snapshot,
+    precision from the code-drawn card on top.
+    """
+    root, cfg, proj = _project_paths(project_arg)
+    shot = next((s for s in proj.shots if s.id == shot_id), None)
+    if shot is None:
+        console.print(f"[red]✗[/red] 分镜不存在: {shot_id}")
+        raise typer.Exit(1)
+
+    if clear:
+        shot.background_asset_id = None
+        shot.background_opacity = 1.0
+        shot.background_scrim = 0.0
+    else:
+        if not asset_id:
+            raise typer.BadParameter("请用 --asset 指定素材 id，或用 --clear 移除背景")
+        if asset_id not in proj.assets:
+            console.print(f"[red]✗[/red] 素材不存在: {asset_id}")
+            raise typer.Exit(1)
+        asset = proj.assets[asset_id]
+        shot.background_asset_id = asset_id
+        shot.background_opacity = opacity
+        shot.background_scrim = scrim
+        # The background's own origin is recorded so the workbench can show
+        # which route produced this frame.
+        shot.source = asset.source
+        console.print(
+            f"[green]已混排[/green] {shot_id} ← {asset_id} ({asset.source})，蒙版 {scrim:.2f}"
+        )
+
+    build_timeline(proj, cfg)
+    save_project(proj, root / "project.json")
+    console.print(f"分镜 {shot_id} 来源: {shot.source} | 背景: {shot.background_asset_id or '无'}")
+
+
+@app.command()
 def voice(
     project_arg: str,
     refresh: bool = typer.Option(False, "--refresh", help="忽略缓存，重新合成全部语音"),

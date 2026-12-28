@@ -71,6 +71,12 @@
         </select></div>
       </div>
       <label>参数（JSON）</label><textarea id="fParams"></textarea>
+      <label>背景素材（真实 / AI 快照，可与矢量层叠加）</label>
+      <select id="fBg"><option value="">— 无背景，纯矢量 —</option></select>
+      <div class="row">
+        <div><label>背景不透明度</label><input id="fBgOpacity" type="number" min="0" max="1" step="0.05"></div>
+        <div><label>蒙版浓度</label><input id="fBgScrim" type="number" min="0" max="1" step="0.05"></div>
+      </div>
       <div style="margin-top:12px"><button id="saveBtn">保存并重排时间轴</button></div>
       <div class="narr" id="narrBox"></div>
     </div>
@@ -85,10 +91,14 @@
   </div>
 </div>
 <script>
-let state = null, selected = null;
+let state = null, selected = null, assets = [];
 const $ = id => document.getElementById(id);
+async function loadAssets() {
+  assets = await (await fetch('/api/assets')).json();
+}
 async function load() {
   state = await (await fetch('/api/state')).json();
+  if (!assets.length) await loadAssets();
   $('meta').textContent = `${state.name} · ${(state.duration_ms/1000).toFixed(2)}s · ${state.fps}fps · ${state.clips.length} 镜`;
   const tl = $('timeline'); tl.innerHTML = '';
   state.clips.forEach(c => {
@@ -117,6 +127,12 @@ function showEditor(shotId) {
   $('fTemplate').value = shot.template || 'narration_card';
   $('fSource').value = shot.source || 'vector';
   $('fParams').value = JSON.stringify(shot.params || {}, null, 2);
+  const sel = $('fBg');
+  sel.innerHTML = '<option value="">— 无背景，纯矢量 —</option>' +
+    assets.map(a => `<option value="${a.id}">${a.source} · ${a.id.slice(0,10)}</option>`).join('');
+  sel.value = shot.background_asset_id || '';
+  $('fBgOpacity').value = shot.background_opacity ?? 1;
+  $('fBgScrim').value = shot.background_scrim ?? 0.35;
   const lines = state.narrations.filter(n => (shot.narration_ids || []).includes(n.id));
   $('narrBox').innerHTML = '<b>对应旁白</b><br>' + lines.map(n => `${(n.start_ms/1000).toFixed(2)}–${(n.end_ms/1000).toFixed(2)}s：${n.text.replace(/</g,'&lt;')}`).join('<br>');
 }
@@ -125,7 +141,12 @@ $('saveBtn').onclick = async () => {
   try { params = JSON.parse($('fParams').value || '{}'); }
   catch (e) { $('result').innerHTML = `<span class="err">参数 JSON 非法：${e.message}</span>`; return; }
   const r = await fetch(`/api/shots/${selected}`, {method:'POST', headers:{'Content-Type':'application/json'},
-    body: JSON.stringify({title:$('fTitle').value, template:$('fTemplate').value, source:$('fSource').value, params})});
+    body: JSON.stringify({
+      title:$('fTitle').value, template:$('fTemplate').value, source:$('fSource').value, params,
+      background_asset_id:$('fBg').value,
+      background_opacity:Number($('fBgOpacity').value),
+      background_scrim:Number($('fBgScrim').value),
+    })});
   const body = await r.json();
   if (!r.ok) { $('result').innerHTML = `<span class="err">${body.detail || '保存失败'}</span>`; return; }
   $('result').innerHTML = '<span class="ok">已保存并重排时间轴</span>';

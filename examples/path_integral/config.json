@@ -56,8 +56,8 @@
   },
   "storage": {
     "db_path": "work/avd.sqlite3",
-    "asset_dir": "work/assets",
-    "snapshot_dir": "work/snapshots",
+    "asset_dir": "assets",
+    "snapshot_dir": "assets/snapshots",
     "cache_dir": "work/cache",
     "render_dir": "work/render",
     "output_dir": "output",

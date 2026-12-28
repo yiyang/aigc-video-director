@@ -99,8 +99,10 @@ class StorageConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     db_path: str = "work/avd.sqlite3"
-    asset_dir: str = "work/assets"
-    snapshot_dir: str = "work/snapshots"
+    # Assets live outside the cache tree: clearing caches must never delete
+    # an adopted snapshot or a registered stock file.
+    asset_dir: str = "assets"
+    snapshot_dir: str = "assets/snapshots"
     cache_dir: str = "work/cache"
     render_dir: str = "work/render"
     audio_dir: str = "work/audio"
@@ -146,6 +148,16 @@ class BackendConfig(BaseModel):
     max_retries: int = Field(default=3, ge=0)
 
 
+class StyleConfig(BaseModel):
+    """Which visual direction the project follows."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    preset: str = "knowledge_dark"
+    apply_palette: bool = True
+    grain: bool = False
+
+
 class ProjectConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
@@ -161,6 +173,7 @@ class ProjectConfig(BaseModel):
     sources: SourcePolicyConfig = Field(default_factory=SourcePolicyConfig)
     pvk: PVKConfig = Field(default_factory=PVKConfig)
     backends: BackendConfig = Field(default_factory=BackendConfig)
+    style: StyleConfig = Field(default_factory=StyleConfig)
     tags: dict[str, Any] = Field(default_factory=dict)
 
     def to_json(self, indent: int = 2) -> str:
@@ -171,7 +184,7 @@ class ProjectConfig(BaseModel):
         return cls.model_validate_json(raw)
 
 
-SECTIONS = ("timeline", "render", "audio", "compose", "storage", "sources", "pvk", "backends")
+SECTIONS = ("timeline", "render", "audio", "compose", "storage", "sources", "pvk", "backends", "style")
 
 
 def load_config(path: str | Path, *, env_prefix: str = "AVD_") -> ProjectConfig:

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import json
 from pathlib import Path
 from typing import Any
 
@@ -27,6 +26,9 @@ class ShotPatch(BaseModel):
     source: str | None = None
     intent: str | None = None
     params: dict[str, Any] | None = None
+    background_asset_id: str | None = None
+    background_opacity: float | None = None
+    background_scrim: float | None = None
 
 
 def create_app(root: Path, cfg: ProjectConfig, proj: Project) -> FastAPI:
@@ -88,8 +90,34 @@ def create_app(root: Path, cfg: ProjectConfig, proj: Project) -> FastAPI:
             shot.intent = patch.intent
         if patch.params is not None:
             shot.params.update(patch.params)
+        if patch.background_asset_id is not None:
+            if patch.background_asset_id == "":
+                shot.background_asset_id = None
+            else:
+                if patch.background_asset_id not in state["project"].assets:
+                    raise HTTPException(400, f"素材不存在: {patch.background_asset_id}")
+                shot.background_asset_id = patch.background_asset_id
+                shot.source = state["project"].assets[patch.background_asset_id].source
+        if patch.background_opacity is not None:
+            shot.background_opacity = max(0.0, min(1.0, patch.background_opacity))
+        if patch.background_scrim is not None:
+            shot.background_scrim = max(0.0, min(1.0, patch.background_scrim))
         _persist()
         return _summary()
+
+    @app.get("/api/assets")
+    def list_assets() -> list[dict[str, Any]]:
+        """Assets available for use as a shot's background layer."""
+        return [
+            {
+                "id": a.id,
+                "source": a.source,
+                "path": a.path,
+                "size_bytes": a.size_bytes,
+                "created_at": a.created_at,
+            }
+            for a in state["project"].assets.values()
+        ]
 
     @app.post("/api/render")
     def render() -> dict[str, Any]:

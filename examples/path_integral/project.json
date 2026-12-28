@@ -59,12 +59,15 @@
       "narration_ids": [
         "n_5ad1d7f546"
       ],
-      "source": "vector",
+      "source": "stock",
       "intent": "为什么量子力学要遍历所有路径？",
       "template": "title_card",
       "params": {},
       "asset_id": null,
       "snapshot_id": null,
+      "background_asset_id": "e89d73c63e242a15",
+      "background_opacity": 1.0,
+      "background_scrim": 0.5,
       "order": 0,
       "locked": false
     },
@@ -80,6 +83,9 @@
       "params": {},
       "asset_id": null,
       "snapshot_id": null,
+      "background_asset_id": null,
+      "background_opacity": 1.0,
+      "background_scrim": 0.0,
       "order": 1,
       "locked": false
     },
@@ -89,12 +95,15 @@
       "narration_ids": [
         "n_50dc9a661c"
       ],
-      "source": "vector",
+      "source": "stock",
       "intent": "但费曼告诉我们：在量子世界里，它把每一条路都走了一遍。",
       "template": "narration_card",
       "params": {},
       "asset_id": null,
       "snapshot_id": null,
+      "background_asset_id": null,
+      "background_opacity": 1.0,
+      "background_scrim": 0.0,
       "order": 2,
       "locked": false
     },
@@ -110,6 +119,9 @@
       "params": {},
       "asset_id": null,
       "snapshot_id": null,
+      "background_asset_id": null,
+      "background_opacity": 1.0,
+      "background_scrim": 0.0,
       "order": 3,
       "locked": false
     },
@@ -125,6 +137,9 @@
       "params": {},
       "asset_id": null,
       "snapshot_id": null,
+      "background_asset_id": null,
+      "background_opacity": 1.0,
+      "background_scrim": 0.0,
       "order": 4,
       "locked": false
     },
@@ -140,6 +155,9 @@
       "params": {},
       "asset_id": null,
       "snapshot_id": null,
+      "background_asset_id": null,
+      "background_opacity": 1.0,
+      "background_scrim": 0.0,
       "order": 5,
       "locked": false
     },
@@ -149,12 +167,15 @@
       "narration_ids": [
         "n_5cb076c7cc"
       ],
-      "source": "vector",
+      "source": "stock",
       "intent": "只有作用量取极值的那一条附近，相位变化最慢，波没有互相消掉。",
       "template": "narration_card",
       "params": {},
       "asset_id": null,
       "snapshot_id": null,
+      "background_asset_id": "e89d73c63e242a15",
+      "background_opacity": 0.95,
+      "background_scrim": 0.55,
       "order": 6,
       "locked": false
     },
@@ -170,6 +191,9 @@
       "params": {},
       "asset_id": null,
       "snapshot_id": null,
+      "background_asset_id": null,
+      "background_opacity": 1.0,
+      "background_scrim": 0.0,
       "order": 7,
       "locked": false
     },
@@ -185,6 +209,9 @@
       "params": {},
       "asset_id": null,
       "snapshot_id": null,
+      "background_asset_id": null,
+      "background_opacity": 1.0,
+      "background_scrim": 0.0,
       "order": 8,
       "locked": false
     }
@@ -198,10 +225,58 @@
         {
           "id": "clip_s_7b708666d4",
           "shot_id": "s_7b708666d4",
-          "source": "vector",
+          "source": "stock",
           "start_ms": 100,
           "duration_ms": 3137,
           "elements": [
+            {
+              "id": "s_7b708666d4-bg",
+              "kind": "image",
+              "x": 0.0,
+              "y": 0.0,
+              "width": 1080.0,
+              "height": 1920.0,
+              "text": null,
+              "data": {
+                "src": "/workspace/aigc_video_director/examples/path_integral/assets/e89d73c63e242a1580a3b24488678071938f41e551dc07fd4ffd96d8ab52fb60.png"
+              },
+              "color": null,
+              "stroke": null,
+              "stroke_width": 0.0,
+              "radius": 0.0,
+              "font_token": "body",
+              "font_size": null,
+              "align": "left",
+              "asset_id": "e89d73c63e242a15",
+              "keyframes": [],
+              "appear_ms": 0,
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": -10
+            },
+            {
+              "id": "s_7b708666d4-bg-scrim",
+              "kind": "rect",
+              "x": 0.0,
+              "y": 0.0,
+              "width": 1080.0,
+              "height": 1920.0,
+              "text": null,
+              "data": {},
+              "color": "bg",
+              "stroke": null,
+              "stroke_width": 0.0,
+              "radius": 0.0,
+              "font_token": "body",
+              "font_size": null,
+              "align": "left",
+              "asset_id": null,
+              "keyframes": [],
+              "appear_ms": 0,
+              "disappear_ms": null,
+              "opacity": 0.5,
+              "z": -9
+            },
             {
               "id": "s_7b708666d4-rule",
               "kind": "rect",
@@ -221,7 +296,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_7b708666d4-title",
@@ -242,7 +319,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_7b708666d4-subtitle",
@@ -263,7 +342,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_7b708666d4-progress-track",
@@ -284,7 +365,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_7b708666d4-progress",
@@ -305,7 +388,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             }
           ],
           "narration_ids": [
@@ -313,7 +398,7 @@
           ],
           "asset_id": null,
           "snapshot_id": null,
-          "content_hash": "9fe733a68bcc66cbbb75bbfcbdc31d90898bf6a3c2729267570498848f9af36b",
+          "content_hash": "7dd615eb5d10cf01337449eb31082ab23ff34439576912d6b2b15697bbac790c",
           "transition": null,
           "metadata": {
             "progress": 0.1111
@@ -345,7 +430,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_ee3032ffb5-body",
@@ -366,7 +453,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_ee3032ffb5-progress-track",
@@ -387,7 +476,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_ee3032ffb5-progress",
@@ -408,7 +499,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             }
           ],
           "narration_ids": [
@@ -416,7 +509,7 @@
           ],
           "asset_id": null,
           "snapshot_id": null,
-          "content_hash": "0d6f0c8e87c8f31e26eb6cc6a2e9b380385aab22edc38ece38aed2dad1dbd5da",
+          "content_hash": "6561cecfaac3efbd43d4275ea5a0d84c3336b730d4f06da2ef083bed00e9ba51",
           "transition": null,
           "metadata": {
             "progress": 0.2222
@@ -425,93 +518,55 @@
         {
           "id": "clip_s_d5a0fd4036",
           "shot_id": "s_d5a0fd4036",
-          "source": "vector",
+          "source": "stock",
           "start_ms": 8349,
           "duration_ms": 5151,
           "elements": [
             {
-              "id": "s_d5a0fd4036-accent",
+              "id": "s_d5a0fd4036-placeholder",
               "kind": "rect",
-              "x": 97.0,
-              "y": 307.0,
-              "width": 12.0,
-              "height": 115.0,
-              "text": null,
-              "data": {},
-              "color": "accent",
-              "stroke": null,
-              "stroke_width": 0.0,
-              "radius": 6.0,
-              "font_token": "body",
-              "font_size": null,
-              "align": "left",
-              "asset_id": null,
-              "keyframes": [],
-              "appear_ms": 0,
-              "disappear_ms": null
-            },
-            {
-              "id": "s_d5a0fd4036-body",
-              "kind": "text",
-              "x": 97.0,
-              "y": 518.0,
-              "width": 886.0,
-              "height": 806.0,
-              "text": "但费曼告诉我们：在量子世界里，它把每一条路都走了一遍。",
-              "data": {},
-              "color": "fg",
-              "stroke": null,
-              "stroke_width": 0.0,
-              "radius": 0.0,
-              "font_token": "body",
-              "font_size": 56,
-              "align": "left",
-              "asset_id": null,
-              "keyframes": [],
-              "appear_ms": 0,
-              "disappear_ms": null
-            },
-            {
-              "id": "s_d5a0fd4036-progress-track",
-              "kind": "rect",
-              "x": 97.0,
-              "y": 1766.0,
-              "width": 886.0,
-              "height": 6.0,
+              "x": 108.0,
+              "y": 806.0,
+              "width": 864.0,
+              "height": 269.0,
               "text": null,
               "data": {},
               "color": "surface",
               "stroke": null,
               "stroke_width": 0.0,
-              "radius": 3.0,
+              "radius": 16.0,
               "font_token": "body",
               "font_size": null,
               "align": "left",
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
-              "id": "s_d5a0fd4036-progress",
-              "kind": "rect",
-              "x": 97.0,
-              "y": 1766.0,
-              "width": 1.0,
-              "height": 6.0,
-              "text": null,
+              "id": "s_d5a0fd4036-placeholder-text",
+              "kind": "text",
+              "x": 130.0,
+              "y": 864.0,
+              "width": 821.0,
+              "height": 154.0,
+              "text": "待入库素材：stock / 但费曼告诉我们：在量子世界里，它把每一条",
               "data": {},
-              "color": "accent",
+              "color": "warn",
               "stroke": null,
               "stroke_width": 0.0,
-              "radius": 3.0,
-              "font_token": "body",
+              "radius": 0.0,
+              "font_token": "caption",
               "font_size": null,
               "align": "left",
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             }
           ],
           "narration_ids": [
@@ -519,7 +574,7 @@
           ],
           "asset_id": null,
           "snapshot_id": null,
-          "content_hash": "37ae63ad1acc289bac1ecb9b2746ce896d5a6216a1a0d63c38afdbcff4143649",
+          "content_hash": "388ceeaf121565f1f33f9ea7da8eb2ce1151405b9290bc5b6a13c3f223967add",
           "transition": null,
           "metadata": {
             "progress": 0.3333
@@ -551,7 +606,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_be0a25bcb2-body",
@@ -572,7 +629,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_be0a25bcb2-progress-track",
@@ -593,7 +652,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_be0a25bcb2-progress",
@@ -614,7 +675,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             }
           ],
           "narration_ids": [
@@ -622,7 +685,7 @@
           ],
           "asset_id": null,
           "snapshot_id": null,
-          "content_hash": "48ca669ddd834156f6542eccdb926e51964bf7adc62ddd8f1be3e03bfcc49f24",
+          "content_hash": "ce6aef5b591af454445b4531f50c3275a4cbe86245629d5999e6d32d0bf7adb6",
           "transition": null,
           "metadata": {
             "progress": 0.4444
@@ -654,7 +717,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_ebe30606e6-body",
@@ -675,7 +740,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_ebe30606e6-progress-track",
@@ -696,7 +763,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_ebe30606e6-progress",
@@ -717,7 +786,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             }
           ],
           "narration_ids": [
@@ -725,7 +796,7 @@
           ],
           "asset_id": null,
           "snapshot_id": null,
-          "content_hash": "299bde4268071ca71a5d64fd56474f6fa714327850184cb20fda0c7190d7299b",
+          "content_hash": "b71f39bac633851d637b77dec4ca1918c72f1284d04a7af1fb081696d85afc7a",
           "transition": null,
           "metadata": {
             "progress": 0.5556
@@ -757,7 +828,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_8603e94474-body",
@@ -778,7 +851,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_8603e94474-progress-track",
@@ -799,7 +874,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_8603e94474-progress",
@@ -820,7 +897,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             }
           ],
           "narration_ids": [
@@ -828,7 +907,7 @@
           ],
           "asset_id": null,
           "snapshot_id": null,
-          "content_hash": "f1371bd9dd6a96a5806a8668a23d2c390ec7fbca2694a8754f710aa7c55eaa3b",
+          "content_hash": "7d9a51a67078006da8ef0f668f5bec2882973f60f836f643618b4902483121ba",
           "transition": null,
           "metadata": {
             "progress": 0.6667
@@ -837,10 +916,58 @@
         {
           "id": "clip_s_fcafe54731",
           "shot_id": "s_fcafe54731",
-          "source": "vector",
+          "source": "stock",
           "start_ms": 26914,
           "duration_ms": 5822,
           "elements": [
+            {
+              "id": "s_fcafe54731-bg",
+              "kind": "image",
+              "x": 0.0,
+              "y": 0.0,
+              "width": 1080.0,
+              "height": 1920.0,
+              "text": null,
+              "data": {
+                "src": "/workspace/aigc_video_director/examples/path_integral/assets/e89d73c63e242a1580a3b24488678071938f41e551dc07fd4ffd96d8ab52fb60.png"
+              },
+              "color": null,
+              "stroke": null,
+              "stroke_width": 0.0,
+              "radius": 0.0,
+              "font_token": "body",
+              "font_size": null,
+              "align": "left",
+              "asset_id": "e89d73c63e242a15",
+              "keyframes": [],
+              "appear_ms": 0,
+              "disappear_ms": null,
+              "opacity": 0.95,
+              "z": -10
+            },
+            {
+              "id": "s_fcafe54731-bg-scrim",
+              "kind": "rect",
+              "x": 0.0,
+              "y": 0.0,
+              "width": 1080.0,
+              "height": 1920.0,
+              "text": null,
+              "data": {},
+              "color": "bg",
+              "stroke": null,
+              "stroke_width": 0.0,
+              "radius": 0.0,
+              "font_token": "body",
+              "font_size": null,
+              "align": "left",
+              "asset_id": null,
+              "keyframes": [],
+              "appear_ms": 0,
+              "disappear_ms": null,
+              "opacity": 0.55,
+              "z": -9
+            },
             {
               "id": "s_fcafe54731-accent",
               "kind": "rect",
@@ -860,7 +987,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_fcafe54731-body",
@@ -881,7 +1010,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_fcafe54731-progress-track",
@@ -902,7 +1033,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_fcafe54731-progress",
@@ -923,7 +1056,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             }
           ],
           "narration_ids": [
@@ -931,7 +1066,7 @@
           ],
           "asset_id": null,
           "snapshot_id": null,
-          "content_hash": "e6ce55e3c4fe12bfb651eef9690811fc180902e88bf1b24817bbd9a7fc9aee7a",
+          "content_hash": "43877b16fa624221008fe769e89a4ed06327be22b9356bc12af4eb916b0b12dd",
           "transition": null,
           "metadata": {
             "progress": 0.7778
@@ -963,7 +1098,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_080ebcf8e4-body",
@@ -984,7 +1121,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_080ebcf8e4-progress-track",
@@ -1005,7 +1144,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_080ebcf8e4-progress",
@@ -1026,7 +1167,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             }
           ],
           "narration_ids": [
@@ -1034,7 +1177,7 @@
           ],
           "asset_id": null,
           "snapshot_id": null,
-          "content_hash": "a01167bf379ebd1eb7ae0ab098daa4105c5bad5a787b8aea07252a7c16d354c0",
+          "content_hash": "f29b8ddd6b38df7e95bb49d0918cb8e5936e81fe7d1e9bd188427aade4611bc5",
           "transition": null,
           "metadata": {
             "progress": 0.8889
@@ -1066,7 +1209,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_353d6805f9-body",
@@ -1087,7 +1232,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_353d6805f9-progress-track",
@@ -1108,7 +1255,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             },
             {
               "id": "s_353d6805f9-progress",
@@ -1129,7 +1278,9 @@
               "asset_id": null,
               "keyframes": [],
               "appear_ms": 0,
-              "disappear_ms": null
+              "disappear_ms": null,
+              "opacity": 1.0,
+              "z": 0
             }
           ],
           "narration_ids": [
@@ -1137,7 +1288,7 @@
           ],
           "asset_id": null,
           "snapshot_id": null,
-          "content_hash": "507bff7c8412dd3814b87dbc18317f65adc77abf4af44035666b447940855a0c",
+          "content_hash": "4bb090e4118fdf3dfbbf60054e4740f62101a40ec8692344df5ce1e9bba278f3",
           "transition": null,
           "metadata": {
             "progress": 1.0
@@ -1223,7 +1374,24 @@
       "emphasis": []
     }
   ],
-  "assets": {},
+  "assets": {
+    "e89d73c63e242a15": {
+      "id": "e89d73c63e242a15",
+      "path": "/workspace/aigc_video_director/examples/path_integral/assets/e89d73c63e242a1580a3b24488678071938f41e551dc07fd4ffd96d8ab52fb60.png",
+      "sha256": "e89d73c63e242a1580a3b24488678071938f41e551dc07fd4ffd96d8ab52fb60",
+      "mime_type": "image/png",
+      "size_bytes": 47116,
+      "source": "stock",
+      "snapshot_of": null,
+      "prompt": null,
+      "model": null,
+      "width": null,
+      "height": null,
+      "duration_ms": null,
+      "created_at": null,
+      "tags": []
+    }
+  },
   "animations": {},
   "metadata": {
     "timeline_total_ms": 40756,

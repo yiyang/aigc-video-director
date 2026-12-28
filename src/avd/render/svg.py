@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import base64
+import mimetypes
 from pathlib import Path
 from xml.sax.saxutils import escape, quoteattr
 
@@ -45,7 +47,8 @@ def _chart_svg(element: Element, width: float, height: float, color: str, muted:
             points.append(f"{_num(px)},{_num(py)}")
         parts.append(
             f'<polyline points="{" ".join(points)}" fill="none" stroke="{color}" '
-            f'stroke-width="{_num(element.stroke_width or 4)}" stroke-linecap="round" stroke-linejoin="round"/>'
+            f'stroke-width="{_num(element.stroke_width or 4)}" '
+            f'stroke-linecap="round" stroke-linejoin="round"/>'
         )
         for i, v in enumerate(nums):
             px = pad + i * (width - 2 * pad) / max(1, len(nums) - 1)
@@ -77,6 +80,37 @@ def _chart_svg(element: Element, width: float, height: float, color: str, muted:
     return parts
 
 
+_IMAGE_HREF_CACHE: dict[str, str] = {}
+
+
+def _image_href(project: Project, element: Element) -> str:
+    """Return a self-contained href for an image element.
+
+    cairosvg does not resolve local file paths inside ``<image href>`` unless
+    a base URL is supplied, and a rasterizer with a base URL would make the
+    output depend on the filesystem layout. Inlining the asset as a data URI
+    keeps every frame self-contained and reproducible.
+
+    The encoded URI is cached per asset path: the same background appears in
+    many frames, and re-encoding it each time would dominate render cost.
+    """
+    asset = project.assets.get(element.asset_id) if element.asset_id else None
+    path = asset.path if asset else str(element.data.get("src", ""))
+    if not path:
+        return ""
+    cached = _IMAGE_HREF_CACHE.get(path)
+    if cached is not None:
+        return cached
+    try:
+        raw = Path(path).read_bytes()
+    except OSError:
+        return ""
+    mime = mimetypes.guess_type(path)[0] or "image/png"
+    href = f"data:{mime};base64,{base64.b64encode(raw).decode('ascii')}"
+    _IMAGE_HREF_CACHE[path] = href
+    return href
+
+
 def _render_element(project: Project, element: Element, local_ms: int) -> list[str]:
     state = evaluate_element_at(element, local_ms)
     if not state.visible or state.opacity <= 0.001:
@@ -94,7 +128,12 @@ def _render_element(project: Project, element: Element, local_ms: int) -> list[s
         size = int(element.font_size or font.size_px)
         layout = layout_text(text, element.width, element.height, tokens, element.font_token, size)
         anchor = {"left": "start", "center": "middle", "right": "end"}[element.align]
-        tx = 0.0 if element.align == "left" else (element.width / 2 if element.align == "center" else element.width)
+        if element.align == "left":
+            tx = 0.0
+        elif element.align == "center":
+            tx = element.width / 2
+        else:
+            tx = element.width
         start_y = font.size_px * 0.85
         for idx, line in enumerate(layout.lines):
             y = start_y + idx * layout.line_height_px
@@ -135,13 +174,30 @@ def _render_element(project: Project, element: Element, local_ms: int) -> list[s
             f'stroke-width="{_num(element.stroke_width or 3)}" stroke-linejoin="round"/>'
         )
     elif element.kind == "image":
-        asset = project.assets.get(element.asset_id) if element.asset_id else None
-        href = escape(asset.path if asset else str(element.data.get("src", "")))
+        href = _image_href(project, element)
         if href:
-            body.append(
-                f'<image href={quoteattr(href)} x="0" y="0" '
-                f'width="{_num(element.width)}" height="{_num(element.height)}" preserveAspectRatio="xMidYMid slice"/>'
-            )
+            # ``cover`` fills the box and crops the overflow; ``contain`` fits
+            # the whole image inside the box.
+            fit = str(element.data.get("fit", "cover"))
+            ratio = {"cover": "xMidYMid slice", "contain": "xMidYMid meet"}.get(fit, "xMidYMid slice")
+            radius = element.radius or 0.0
+            if radius > 0:
+                clip_id = f"clip-{element.id}"
+                body.append(
+                    f'<clipPath id="{clip_id}"><rect x="0" y="0" width="{_num(element.width)}" '
+                    f'height="{_num(element.height)}" rx="{_num(radius)}"/></clipPath>'
+                )
+                body.append(
+                    f'<image href={quoteattr(href)} x="0" y="0" '
+                    f'width="{_num(element.width)}" height="{_num(element.height)}" '
+                    f'preserveAspectRatio="{ratio}" clip-path="url(#{clip_id})"/>'
+                )
+            else:
+                body.append(
+                    f'<image href={quoteattr(href)} x="0" y="0" '
+                    f'width="{_num(element.width)}" height="{_num(element.height)}" '
+                    f'preserveAspectRatio="{ratio}"/>'
+                )
         else:
             body.append(
                 f'<rect x="0" y="0" width="{_num(element.width)}" height="{_num(element.height)}" '
@@ -154,7 +210,10 @@ def _render_element(project: Project, element: Element, local_ms: int) -> list[s
         font = tokens.font(element.font_token)
         w = max(element.width, measure_text(text, font.size_px) + 36)
         h = element.height or (font.size_px + 24)
-        body.append(f'<rect x="0" y="0" width="{_num(w)}" height="{_num(h)}" rx="{_num(h / 2)}" fill="{accent}"/>')
+        body.append(
+            f'<rect x="0" y="0" width="{_num(w)}" height="{_num(h)}" '
+            f'rx="{_num(h / 2)}" fill="{accent}"/>'
+        )
         body.append(
             f'<text x="{_num(w / 2)}" y="{_num(h / 2 + font.size_px * 0.35)}" text-anchor="middle" '
             f'font-size="{font.size_px}" font-weight="600" fill="#0b1020">{escape(text)}</text>'
@@ -163,7 +222,8 @@ def _render_element(project: Project, element: Element, local_ms: int) -> list[s
     if not body:
         return []
     return [
-        f'<g id={quoteattr(element.id)} transform={quoteattr(_transform(state.x, state.y, state.scale, state.rotation_deg))} '
+        f'<g id={quoteattr(element.id)} '
+        f'transform={quoteattr(_transform(state.x, state.y, state.scale, state.rotation_deg))} '
         f'opacity="{_num(state.opacity)}">',
         *body,
         "</g>",
@@ -194,7 +254,7 @@ def render_clip_svg(project: Project, clip: Clip, local_ms: int) -> str:
         p = min(1.0, max(0.0, local_ms / trans.duration_ms))
         shift_x = (1 - p) * project.width * 0.25
 
-    for element in sorted(clip.elements, key=lambda e: e.id):
+    for element in sorted(clip.elements, key=lambda e: (e.z, e.id)):
         content.extend(_render_element(project, element, local_ms))
 
     defs = ""
@@ -203,7 +263,10 @@ def render_clip_svg(project: Project, clip: Clip, local_ms: int) -> str:
     if trans and trans.kind == "wipe" and trans.duration_ms > 0:
         p = min(1.0, max(0.0, local_ms / trans.duration_ms))
         clip_id = f"wipe-{clip.id}"
-        defs = f'<defs><clipPath id="{clip_id}"><rect x="0" y="0" width="{_num(project.width * p)}" height="{project.height}"/></clipPath></defs>'
+        defs = (
+            f'<defs><clipPath id="{clip_id}"><rect x="0" y="0" '
+            f'width="{_num(project.width * p)}" height="{project.height}"/></clipPath></defs>'
+        )
         open_wrap = f'<g clip-path="url(#{clip_id})">'
         close_wrap = "</g>"
 

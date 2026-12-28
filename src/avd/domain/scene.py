@@ -50,7 +50,12 @@ class Animation(BaseModel):
 
 
 class Element(BaseModel):
-    """A single drawable object inside a clip."""
+    """A single drawable object inside a clip.
+
+    ``z`` controls paint order: lower values are drawn first (further back).
+    Elements sharing a ``z`` keep their insertion order, so a shot can layer
+    an image behind a vector card without relying on id spelling.
+    """
 
     model_config = ConfigDict(extra="forbid")
     id: str = Field(min_length=1)
@@ -72,6 +77,8 @@ class Element(BaseModel):
     keyframes: list[Keyframe] = Field(default_factory=list)
     appear_ms: int = Field(default=0, ge=0)
     disappear_ms: int | None = Field(default=None, ge=0)
+    opacity: float = Field(default=1.0, ge=0.0, le=1.0)
+    z: int = Field(default=0)
 
     @model_validator(mode="after")
     def check_timing(self) -> Element:
@@ -90,6 +97,10 @@ class Shot(BaseModel):
 
     ``source`` declares which of the three peer production routes renders it:
     vector (code-drawn), stock (real footage), or generated (AI, snapshot adopted).
+
+    A shot may also *mix* sources: ``background_asset_id`` places a real or
+    AI-generated image behind the vector layer, so one shot can carry both
+    atmosphere (a photo) and precision (an infographic) at once.
     """
 
     model_config = ConfigDict(extra="forbid")
@@ -102,6 +113,9 @@ class Shot(BaseModel):
     params: dict[str, Any] = Field(default_factory=dict)
     asset_id: str | None = None
     snapshot_id: str | None = None
+    background_asset_id: str | None = None
+    background_opacity: float = Field(default=1.0, ge=0.0, le=1.0)
+    background_scrim: float = Field(default=0.0, ge=0.0, le=1.0)
     order: int = 0
     locked: bool = False
 
@@ -154,7 +168,7 @@ class Track(BaseModel):
     @classmethod
     def no_overlap(cls, clips: list[Clip]) -> list[Clip]:
         ordered = sorted(clips, key=lambda c: (c.start_ms, c.id))
-        for prev, nxt in zip(ordered, ordered[1:]):
+        for prev, nxt in zip(ordered, ordered[1:], strict=False):
             if prev.end_ms > nxt.start_ms:
                 raise ValueError(f"轨道内片段重叠: {prev.id} 与 {nxt.id}")
         return ordered

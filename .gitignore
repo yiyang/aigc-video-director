@@ -8,6 +8,7 @@ __pycache__/
 venv/
 dist/
 build/
+# Caches and rendered media are reproducible from the project + assets.
 work/
 output/
 *.mp4

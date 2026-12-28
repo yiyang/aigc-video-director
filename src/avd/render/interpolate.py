@@ -42,7 +42,7 @@ def evaluate_element_at(element: Element, local_ms: int) -> ElementState:
 
     frames = sorted(element.keyframes, key=lambda k: k.at_ms)
     if not frames:
-        return ElementState(element.x, element.y)
+        return ElementState(element.x, element.y, opacity=element.opacity)
 
     if local_ms <= frames[0].at_ms:
         return _state_from_keyframe(element, frames[0])
@@ -72,7 +72,7 @@ def _state_from_keyframe(element: Element, kf: Keyframe) -> ElementState:
     return ElementState(
         x=element.x + (kf.x or 0.0),
         y=element.y + (kf.y or 0.0),
-        opacity=kf.opacity if kf.opacity is not None else 1.0,
+        opacity=kf.opacity if kf.opacity is not None else element.opacity,
         scale=kf.scale if kf.scale is not None else 1.0,
         rotation_deg=kf.rotation_deg or 0.0,
         visible=True,

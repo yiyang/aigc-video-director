@@ -54,15 +54,72 @@ def derive_shot_bounds(
     return bounds
 
 
-def _elements_for_clip(project: Project, shot: Shot, lines: list[NarrationLine]) -> list[Element]:
-    if shot.source == "vector":
-        return render_shot_elements(
-            shot, lines, project.width, project.height, project.style
+def _background_elements(
+    project: Project,
+    shot: Shot,
+    width: int,
+    height: int,
+) -> list[Element]:
+    """Build the background layer: an image (real or AI) plus an optional scrim.
+
+    The image sits behind everything else (``z = -10``) and the scrim above it
+    (``z = -9``) so vector text stays readable over a busy photo.
+    """
+    asset_id = shot.background_asset_id
+    if not asset_id:
+        return []
+    asset = project.assets.get(asset_id)
+    if asset is None:
+        return []
+
+    elements = [
+        Element(
+            id=f"{shot.id}-bg",
+            kind="image",
+            x=0,
+            y=0,
+            width=width,
+            height=height,
+            asset_id=asset_id,
+            data={"src": asset.path},
+            opacity=shot.background_opacity,
+            z=-10,
         )
+    ]
+    if shot.background_scrim > 0:
+        elements.append(
+            Element(
+                id=f"{shot.id}-bg-scrim",
+                kind="rect",
+                x=0,
+                y=0,
+                width=width,
+                height=height,
+                color="bg",
+                opacity=shot.background_scrim,
+                z=-9,
+            )
+        )
+    return elements
+
+
+def _elements_for_clip(project: Project, shot: Shot, lines: list[NarrationLine]) -> list[Element]:
+    """Compose a shot's layers: background media, then the vector layer."""
+    elements: list[Element] = []
+    elements.extend(_background_elements(project, shot, project.width, project.height))
+
+    if shot.source == "vector" or shot.background_asset_id:
+        # The vector layer always renders: it carries the narration text and
+        # infographics, whether or not there is a photo behind it.
+        elements.extend(
+            render_shot_elements(shot, lines, project.width, project.height, project.style)
+        )
+        return elements
+
     asset_id = shot.snapshot_id or shot.asset_id
     if asset_id and asset_id in project.assets:
         asset = project.assets[asset_id]
-        return [
+        elements.append(
             Element(
                 id=f"{shot.id}-media",
                 kind="image",
@@ -72,32 +129,38 @@ def _elements_for_clip(project: Project, shot: Shot, lines: list[NarrationLine])
                 height=project.height,
                 asset_id=asset_id,
                 data={"src": asset.path},
+                z=-10,
             )
-        ]
+        )
+        return elements
+
     # Missing asset: explicit placeholder instead of a silent blank frame.
-    return [
-        Element(
-            id=f"{shot.id}-placeholder",
-            kind="rect",
-            x=round(project.width * 0.1),
-            y=round(project.height * 0.42),
-            width=round(project.width * 0.8),
-            height=round(project.height * 0.14),
-            radius=16,
-            color="surface",
-        ),
-        Element(
-            id=f"{shot.id}-placeholder-text",
-            kind="text",
-            x=round(project.width * 0.12),
-            y=round(project.height * 0.45),
-            width=round(project.width * 0.76),
-            height=round(project.height * 0.08),
-            text=f"待入库素材：{shot.source} / {shot.title[:20]}",
-            font_token="caption",
-            color="warn",
-        ),
-    ]
+    elements.extend(
+        [
+            Element(
+                id=f"{shot.id}-placeholder",
+                kind="rect",
+                x=round(project.width * 0.1),
+                y=round(project.height * 0.42),
+                width=round(project.width * 0.8),
+                height=round(project.height * 0.14),
+                radius=16,
+                color="surface",
+            ),
+            Element(
+                id=f"{shot.id}-placeholder-text",
+                kind="text",
+                x=round(project.width * 0.12),
+                y=round(project.height * 0.45),
+                width=round(project.width * 0.76),
+                height=round(project.height * 0.08),
+                text=f"待入库素材：{shot.source} / {shot.title[:20]}",
+                font_token="caption",
+                color="warn",
+            ),
+        ]
+    )
+    return elements
 
 
 def build_timeline(project: Project, cfg: ProjectConfig | None = None) -> Project:
