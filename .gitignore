@@ -6,13 +6,13 @@ __pycache__/
 .ruff_cache/
 .venv/
 venv/
-.env
-data/
-outputs/
-generated_videos/
-*.db
-*.db-shm
-*.db-wal
+dist/
+build/
+# Caches and rendered media are reproducible from the project + assets.
+work/
+output/
 *.mp4
+*.wav
 *.srt
-*.log
+.env
+.secrets.toml

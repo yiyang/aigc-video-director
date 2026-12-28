@@ -1,45 +1,63 @@
-"""时间轴与 SRT 测试。"""
+"""Voice-first timeline derivation and vector template tests."""
 
-import pytest
-
-from aigc_director.domain.errors import PlanningError
-from aigc_director.script.composer import StoryboardComposer
-from aigc_director.timeline.planner import plan_duration
-from aigc_director.timeline.timeline import (
-    build_timeline,
-    format_srt_time,
-    positions_for_style,
-    render_srt,
-)
+from avd.config.models import ProjectConfig, TimelineConfig
+from avd.domain.scene import Element, NarrationLine, Project
+from avd.render.layout import layout_text, measure_text, wrap_text
+from avd.timeline.builder import build_timeline, derive_shot_bounds
+from avd.timeline.script import parse_script
+from avd.timeline.templates import render_shot_elements
 
 
-def test_format_srt_time():
-    assert format_srt_time(0) == "00:00:00,000"
-    assert format_srt_time(3661123) == "01:01:01,123"
-    with pytest.raises(ValueError):
-        format_srt_time(-1)
+SCRIPT = "第一句讲清楚概念。\n第二句展开论证，把机制说透。\n第三句收束并给出结论。"
 
 
-def test_build_timeline_and_srt(story):
-    plan = plan_duration(target_total_sec=20, max_segments=5)
-    board = StoryboardComposer().compose(story, plan)
-    tl = build_timeline(board, plan, target_duration_sec=20, tolerance_sec=2)
-    assert len(tl.entries) == len(board.shots)
-    assert tl.total_sec == board.total_duration_sec
-    assert tl.in_tolerance
-    srt = render_srt(tl)
-    assert "00:00:00,000 -->" in srt
-    assert str(len(tl.entries)) in srt
+def test_parse_script_creates_aligned_shots():
+    lines, shots = parse_script(SCRIPT)
+    assert len(lines) == 3
+    assert len(shots) == 3
+    assert shots[0].narration_ids == [lines[0].id]
+    assert lines[1].start_ms >= lines[0].end_ms
 
 
-def test_build_timeline_rejects_mismatched_plan(story):
-    board = StoryboardComposer().compose(story)
-    plan = plan_duration(target_total_sec=20, max_segments=3)
-    with pytest.raises(PlanningError, match="不一致"):
-        build_timeline(board, plan)
+def test_voice_first_bounds_follow_narration_timings():
+    lines, shots = parse_script(SCRIPT)
+    lines[0].start_ms, lines[0].end_ms = 0, 1200
+    lines[1].start_ms, lines[1].end_ms = 1500, 5200
+    lines[2].start_ms, lines[2].end_ms = 5500, 6400
+    bounds = derive_shot_bounds(shots, lines, TimelineConfig(shot_padding_ms=100, min_shot_ms=500))
+    assert bounds[0][1] == 0
+    assert bounds[1][1] >= 1200
+    assert bounds[2][2] >= 900
+    assert sum(b[2] for b in bounds) >= 6400
 
 
-def test_positions_for_style():
-    assert len(positions_for_style("pyramid", 3)) == 3
-    assert len(positions_for_style("focus", 5)) == 5
-    assert all(0 <= x <= 1 and 0 <= y <= 1 for x, y in positions_for_style("split", 4))
+def test_build_timeline_is_idempotent_and_hash_stable():
+    lines, shots = parse_script(SCRIPT)
+    cfg = ProjectConfig()
+    proj = Project(id="p", name="p", narrations=lines, shots=shots)
+    build_timeline(proj, cfg)
+    hashes = [c.content_hash for c in proj.tracks[0].clips]
+    build_timeline(proj, cfg)
+    assert [c.content_hash for c in proj.tracks[0].clips] == hashes
+    assert all(c.source == "vector" for c in proj.tracks[0].clips)
+
+
+def test_templates_produce_valid_elements():
+    lines, shots = parse_script(SCRIPT)
+    shot = shots[0]
+    shot.template = "chart_card"
+    shot.params = {"values": [1.2, 4.5, 3.1], "labels": ["A", "B", "C"]}
+    elements = render_shot_elements(shot, [lines[0]], 1080, 1920, Project().style)
+    assert any(e.kind == "chart" for e in elements)
+    assert all(isinstance(e, Element) for e in elements)
+
+
+def test_cjk_wrapping_and_overflow_detection():
+    tokens = Project().style
+    long_text = "量子力学路径积分的相位叠加机制" * 8
+    result = layout_text(long_text, 600, 200, tokens, font_token="body")
+    assert len(result.lines) > 1
+    assert all(measure_text(line, result.font_size) <= 600 + 2 for line in result.lines)
+    tight = layout_text(long_text, 600, 20, tokens, font_token="body")
+    assert tight.overflow is True
+    assert wrap_text("hello world", 40, 20)

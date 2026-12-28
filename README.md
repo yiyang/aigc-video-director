@@ -1,92 +1,110 @@
-# aigc-video-director
+# AVD · 可编辑的多模态视频生产工作台
 
-**确定性程序化视频生产系统**：从一段故事提示词出发，规划精确时间轴、生成结构化分镜、用纯代码渲染矢量画面，再由 FFmpeg 合成 MP4 与 SRT 字幕。
-
-不依赖图像/视频生成 API、不消耗积分、**画面内严格无文字**（字幕走独立 SRT 轨道）。可选的 LLM 后端只用于剧本分镜增强，失败自动降级到本地确定性拆解。
-
-## 和上一版的区别
-
-| 上一版 (v4) | 现在 (v5) |
-|---|---|
-| API key 写死在 `config.py` | 密钥只来自 `ARK_API_KEY`，产物与配置输出全部脱敏 |
-| 依赖文件写成 `requirement.txt`，文档与代码不一致 | `pyproject.toml` 统一依赖与打包，`pip install -e .` 即可 |
-| 时长规划只支持 `[4,5]` 硬编码 | 精确 DP 规划器，支持任意合法单镜时长与节奏偏好，保留旧接口 |
-| 依赖外部 Nginx 图片目录与视频生成服务 | 纯 PIL 矢量渲染 + 本地 FFmpeg 合成，完全离线可跑 |
-| 无测试（仅一个手跑脚本）、无类型检查 | 完整 pytest 离线测试集 + `mypy --strict` |
-| 无状态管理 | SQLite WAL checkpoint、事件日志、内容寻址素材台账、可续跑 |
+> 以脚本与毫秒级时间轴为唯一事实源，混合程序化信息图、真实素材与 AI 氛围镜头；先声后画，逐镜可编辑、可回滚、增量重渲，确定性交付。
+>
+> 产品定义与取舍见 [`PRODUCT.md`](PRODUCT.md)。旧版「30 秒 / 4-5 秒硬约束 / 纯视觉无字」实现已归档在 [`legacy/`](legacy/)。
 
 ## 快速开始
 
 ```bash
-pip install -e ".[dev]"
-aigc-director styles                  # 12 种视觉风格
-aigc-director plan --target 30        # 只看时长规划
-aigc-director demo --shots 4          # 离线端到端：真实帧 + SRT + MP4
+export PYTHONPATH=src                 # 或 pip install -e ".[dev]"
+python3 -m avd.cli.app init my_video --preset knowledge_portrait
+python3 -m avd.cli.app script my_video --file script.txt
+python3 -m avd.cli.app voice my_video        # 合成真实配音，按实测时长重建时间轴
+python3 -m avd.cli.app timeline my_video
+python3 -m avd.cli.app render my_video
+python3 -m avd.cli.app preview my_video --port 8765
 ```
 
-自定义故事：
+渲染产物：`my_video/output/<id>.mp4`、`.srt`，以及 `output/bundle/`（工程包：`project.json` + `config.json` + `subtitles.srt` + `manifest.json`）。
+
+> `voice` 需要联网调用 TTS（默认 edge-tts）。离线环境把 `audio.tts_backend` 设为 `silent`，流程其余部分不变。
+
+## 工作流
+
+```
+脚本文本 ──► 旁白 + 分镜（可人工增删改）──► 真实配音 + 边界对齐（先定时间）
+                                                │
+                    ┌───────────────────────────┴───────────────────────────┐
+                    ▼                           ▼                           ▼
+             vector 程序化                stock 真实素材              generated AI 镜头
+          数字准 · 中文排版清晰           哈希去重 · 裁切入库           采纳即快照，不再调用模型
+                    └───────────────────────────┬───────────────────────────┘
+                                                ▼
+                              毫秒级时间轴（唯一事实源，无黑帧间隙）
+                                                ▼
+                     内容哈希增量重渲 ──► 质检闸 ──► MP4 / SRT / 工程包
+```
+
+## 命令一览
+
+| 命令 | 作用 |
+| --- | --- |
+| `init <name> --preset` | 创建工程，预设：`knowledge_portrait` / `knowledge_landscape` / `draft_fast` |
+| `draft <topic> [--apply]` | 用 LLM 从选题生成口播稿草案（只出文字，不锁时间轴） |
+| `script --file` / `--text` | 导入脚本，拆分为旁白与分镜草案 |
+| `voice [--refresh] [--gap]` | 合成真实配音，实测每句时长后写回时间轴并重建镜头边界 |
+| `mix <shot_id> --asset <id>` | 把真实/AI 素材叠到镜头背景层，与矢量信息图共存 |
+| `style [preset] [--list]` | 切换视觉方向（16 种，含中文知识类风格） |
+| `align <cues.json> [--apply]` | 校验外部字级对齐 cue，拼回原稿一致后写回精确时间轴 |
+| `timeline` | 查看当前时间轴（镜头、来源、起止、旁白） |
+| `asset add <file> --source stock\|generated --shot <id>` | 素材入库去重，或采纳 AI 快照并绑定到分镜 |
+| `render` | 只重渲内容哈希变化的镜头，合成成片与工程包 |
+| `preview --port` | 启动本地工作台（时间轴 + 逐帧预览 + 单镜编辑 + 背景层 + 增量渲染） |
+| `qc <file.mp4>` | 对成片执行 ffprobe 质检 |
+
+## 三态混合镜头
+
+一个镜头不只有一种来源。`Shot.background_asset_id` 把真实素材或 AI 快照放在矢量层**底下**，于是同一屏里既有氛围（照片）也有精确（信息图）。
+
+```
+z = -10   背景素材层   真实照片 / AI 采纳快照
+z =  -9   蒙版层       半透明遮罩，保证文字可读
+z =   0   矢量层       标题、正文、图表、进度条
+```
+
+- `avd mix <shot_id> --asset <id> --scrim 0.4` 在命令行设置；
+- 工作台右侧可直接选背景素材、调不透明度与蒙版浓度；
+- 蒙版浓度是文字可读性的关键：照片越花，浓度越高。
+
+## 真实配音链路
+
+`avd voice` 是「先声后画」的地基——镜头边界来自**实测语音时长**，不是按字数估算。
+
+1. **分块合成**：旁白按 `audio.tts_unit`（`sentence` / `block` / `act`）与 `block_chars` 切成合成单元，改一句只重合成受影响的块。
+2. **内容哈希缓存**：缓存键是 `sha256(块文本 | 音色 | 语速)`，未变的块不重复请求。
+3. **边界回写**：TTS 返回的句级边界映射回旁白行，写入真实 `start_ms` / `end_ms`。中文音色返回句级边界，实测与音频真实时长偏差 < 15 ms。
+4. **主轨合成**：各块按绝对偏移写入同一条 PCM 母带，块间空隙即为停顿，成片音画严格对齐。
+
+音色与语速在 `config.json` 的 `audio` 段：`voice`（如 `zh-CN-XiaoxiaoNeural`）、`speed`、`tts_backend`（`edge` / `volc` / `silent`）。
+
+## 工作台
+
+`avd preview my_video` 后打开 `http://127.0.0.1:8765`：
+
+- 底部时间轴按素材来源着色（`vector` 蓝 / `stock` 绿 / `generated` 紫），点击镜头定点预览；
+- 右侧可改标题、模板、来源与参数（JSON），并为镜头挑选背景素材、调背景不透明度与蒙版浓度；
+- 「增量渲染」只重算变更镜头，并展示 dirty / cached 与 QC 结果。
+
+## 核心设计
+
+- **先声后画**：镜头边界由旁白对齐时间推导，不写死秒数；两遍算法延展边界消除黑帧间隙。
+- **全局帧对齐**：编码帧按项目绝对时间采样，成片时长与时间轴一致（误差 ≤ 半帧），同时按镜头做缓存键。
+- **帧内容寻址**：光栅化前按 SVG 内容哈希去重，静态卡片多帧只光栅化一次——40 秒成片全量重渲约 10 秒。
+- **三态来源平等 + 可叠加**：`Shot.source` 统一声明来源；AI 分镜必须 `snapshot_id` 入库后才可通过 DSL 校验；`background_asset_id` 让素材层与矢量层共存。
+- **自包含帧**：图片以 data URI 内联进 SVG，帧不依赖文件系统布局，可复现。
+- **配置即真相**：`config.render` 是输出几何的唯一权威，改配置即刻生效并写回工程文件。
+- **PVK 内核复用**：矢量排版、中文折行、音频对齐与质检沿用 `procedural-video-kit` 的已验证方案，不重复造图形后端。
+- **配置可迁移**：`config_version` 从旧版 v1/v2 自动迁移到 v3，历史 4/5 秒参数仅作为 `tags` 溯源，不再约束时间轴。
+
+## 测试
 
 ```bash
-aigc-director render \
-  --script "雨夜的旧书馆里，艾琳翻开一面古镜，镜中映出的却不是她的倒影。" \
-  --theme "古镜之门" --style dark --rhythm manju --target 30 --max-segments 10
+PYTHONPATH=src python3 -m pytest -q -p no:pylama
 ```
 
-输出目录（默认 `./outputs/<output_name-or-job_id>/`）：
+含 43 项断言，覆盖配置与迁移、DSL 校验、先声后画时间轴、中文排版、SRT/对齐、素材去重与快照、增量渲染端到端、工作台 API、真实配音合成与缓存、三态混排与图层顺序。
 
-- `frames/shot_001.png` …：纯几何矢量画面，同一输入永远同一画面
-- `clips/shot_001.mp4` …：逐镜定长片段
-- `subtitles.srt`：精确对齐时间轴的旁白字幕
-- `final.mp4` / `final_subtitled.mp4`：合成成片（若 FFmpeg 带 libass 则同时烧录字幕）
-- `manifest.json`：分镜、时间轴、质检分数与全部素材 SHA-256（配置脱敏）
+## 示例样片
 
-## 架构
-
-```text
-src/aigc_director/
-├── domain/       Pydantic v2 强类型模型、枚举、异常层次
-├── timeline/     精确 DP 时长规划器、毫秒时间轴、SRT 生成
-├── script/       12 种风格色板/提示词、三幕剧分镜拆解、规则质检、可选 LLM
-├── render/       PIL 矢量分镜帧渲染、FFmpeg 片段/拼接/烧录/尾帧提取
-├── assets/       SHA-256 内容寻址素材注册表
-├── storage/      SQLite WAL 作业 checkpoint 与素材索引
-├── engine/       created → planned → storyboarded → rendering → completed 状态机
-└── cli.py        Typer + Rich 命令行
-```
-
-### 确定性时长规划
-
-`plan_duration()` 在 `[target - tolerance, target + tolerance]` 内用动态规划枚举镜头数与逐镜组合，按「命中容差 → 距目标最近 → 长镜聚集最少 → 节奏偏好」排序，再把长镜头均匀分散，避免堆在片头。`plan_segment_durations()` 保留旧签名兼容调用方。
-
-### 尾帧续接
-
-镜头 `transition=tailframe_continue` 时，渲染器提取上一镜尾帧并与本镜 first frame 按 0.82 权重混合，形成视觉连续性；所有交接帧登记进素材台账。
-
-## 配置
-
-复制 `.env.example` 为 `.env`。全部可选，默认离线运行：
-
-| 变量 | 说明 |
-|---|---|
-| `ARK_API_KEY` | 可选，启用 LLM 剧本增强 |
-| `ARK_API_BASE` / `ARK_CHAT_MODEL` | 模型端点与名称 |
-| `DIRECTOR_DATA_DIR` | SQLite 与素材库目录，默认 `./data` |
-| `DIRECTOR_OUTPUT_DIR` | 产物目录，默认 `./outputs` |
-| `DIRECTOR_TARGET_DURATION` / `DIRECTOR_TOLERANCE` | 目标总时长与容差 |
-| `DIRECTOR_SEGMENT_OPTIONS` | 允许的逐镜时长，默认 `4,5` |
-| `DIRECTOR_STYLE` / `DIRECTOR_RHYTHM` / `DIRECTOR_ASPECT` | CLI 未显式指定时的默认风格 / 节奏（`manju`/`movie`）/ 画幅（`9:16`/`16:9`/`1:1`） |
-| `DIRECTOR_FPS` | 帧率，默认 24 |
-
-## 验证
-
-```bash
-ruff check src tests
-python3 -m mypy src
-python3 -m pytest -q
-```
-
-GitHub Actions CI 在 Python 3.11 / 3.12 矩阵上自动执行上述全部检查。
-
-## License
-
-MIT
+`examples/path_integral/` 是一条真实物理科普选题（费曼路径积分），9 镜 / 40.87s / 1080×1920，真实中文配音，其中 2 镜使用三态混合（氛围素材打底 + 矢量信息图压上），已跑通 MP4 + SRT + 工程包。
