@@ -2,7 +2,7 @@
   "config_version": 3,
   "name": "path_integral",
   "title": "",
-  "preset": "draft_fast",
+  "preset": "knowledge_portrait",
   "timeline": {
     "voice_first": true,
     "align_tolerance_ms": 80.0,
@@ -14,9 +14,9 @@
     "snap_to_beat": false
   },
   "render": {
-    "width": 540,
-    "height": 960,
-    "fps": 15,
+    "width": 1080,
+    "height": 1920,
+    "fps": 30,
     "backend": "svg",
     "font_family": "Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif",
     "fallback_fonts": [
@@ -29,9 +29,9 @@
     "pixel_ratio": 1
   },
   "audio": {
-    "tts_backend": "silent",
+    "tts_backend": "edge",
     "voice": "zh-CN-XiaoxiaoNeural",
-    "speed": 1.0,
+    "speed": 1.08,
     "sample_rate": 24000,
     "channels": 1,
     "tts_unit": "block",
@@ -39,14 +39,15 @@
     "bgm_path": null,
     "bgm_gain_db": -18.0,
     "target_lufs": -16.0,
-    "min_readable_ms_per_char": 55.0
+    "min_readable_ms_per_char": 55.0,
+    "inter_block_gap_ms": 120
   },
   "compose": {
     "container": "mp4",
     "video_codec": "libopenh264",
-    "audio_codec": "none",
-    "crf": 28,
-    "preset": "ultrafast",
+    "audio_codec": "aac",
+    "crf": 20,
+    "preset": "fast",
     "pix_fmt": "yuv420p",
     "movflags": "+faststart",
     "max_black_frame_sec": 0.5,
@@ -61,7 +62,8 @@
     "render_dir": "work/render",
     "output_dir": "output",
     "hash_algorithm": "sha256",
-    "wal_mode": true
+    "wal_mode": true,
+    "audio_dir": "work/audio"
   },
   "sources": {
     "default_source": "vector",

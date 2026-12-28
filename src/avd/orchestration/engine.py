@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import shutil
 import wave
@@ -44,6 +45,7 @@ class RenderEngine:
         self.cache = RenderCache(self.db, self.root / self.storage.cache_dir)
         self.assets = AssetLibrary(self.db, self.root / self.storage.asset_dir)
         self.render_dir = self.root / self.storage.render_dir
+        self.audio_dir = self.root / self.storage.audio_dir
         self.output_dir = self.root / self.storage.output_dir
 
     def _frame_plan(self, clips: list[Clip]) -> tuple[int, dict[str, list[int]], dict[int, Clip]]:
@@ -82,8 +84,29 @@ class RenderEngine:
             wf.writeframes(b"\x00\x00" * frames * channels)
         return path
 
+    def _resolve_audio_track(self) -> tuple[Path | None, bool]:
+        """Pick the audio track to mux into the video.
+
+        Returns ``(track_path, has_audio)``. A synthesized master track wins
+        when it exists; otherwise a silent track keeps A/V sync deterministic.
+        """
+        if self.cfg.compose.audio_codec == "none":
+            return None, False
+        master = self.audio_dir / "master.wav"
+        if master.exists() and master.stat().st_size > 44:
+            return master, True
+        if self.cfg.audio.tts_backend == "silent":
+            return self._silent_track(self.render_dir / "master.wav"), True
+        return None, False
+
     def _render_clip_frames(self, clip: Clip, frame_indices: list[int]) -> Path:
-        """Render one clip's global frames into its cache directory."""
+        """Render one clip's global frames into its cache directory.
+
+        Frames are content-addressed before rasterization: a static card
+        produces the same SVG on every frame, so the PNG is generated once
+        and reused. This is what keeps a 40-second render in seconds rather
+        than minutes.
+        """
         target = self.cache.clip_dir(clip)
         if self.cache.is_hit(clip, frame_indices):
             return target
@@ -94,12 +117,21 @@ class RenderEngine:
         fps = self.project.fps
         import cairosvg
 
+        rendered: dict[str, Path] = {}
         for i in frame_indices:
             t_ms = round(i * 1000 / fps)
             svg = render_frame_svg(self.project, t_ms)
+            digest = hashlib.sha256(svg.encode("utf-8")).hexdigest()
+            png_path = tmp_dir / f"frame_{i:06d}.png"
+            cached_png = rendered.get(digest)
+            if cached_png is not None:
+                shutil.copy2(cached_png, png_path)
+                continue
             svg_path = tmp_dir / f"frame_{i:06d}.svg"
             svg_path.write_text(svg, encoding="utf-8")
             cairosvg.svg2png(url=str(svg_path), write_to=str(svg_path.with_suffix(".png")))
+            shutil.move(str(svg_path.with_suffix(".png")), str(png_path))
+            rendered[digest] = png_path
         return self.cache.record(clip, tmp_dir, frame_indices)
 
     def _assemble_frames(self, clips: list[Clip], total_frames: int, owner: dict[int, Clip]) -> Path:
@@ -155,10 +187,7 @@ class RenderEngine:
         srt_path.write_text(render_srt(self.project.narrations), encoding="utf-8")
         output_mp4 = self.output_dir / f"{self.project.id}.mp4"
 
-        audio_track = self.render_dir / "master.wav"
-        use_audio = self.cfg.compose.audio_codec != "none" and self.cfg.audio.tts_backend == "silent"
-        if use_audio:
-            self._silent_track(audio_track)
+        audio_track, use_audio = self._resolve_audio_track()
         encode_frames(
             seq_dir,
             output_mp4,
@@ -166,7 +195,7 @@ class RenderEngine:
             render=self.cfg.render,
             compose=self.cfg.compose,
             audio=self.cfg.audio,
-            audio_track=audio_track if use_audio else None,
+            audio_track=audio_track,
         )
         qc = None if skip_qc else run_qc(
             output_mp4,

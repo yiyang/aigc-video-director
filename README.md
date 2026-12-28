@@ -10,6 +10,7 @@
 export PYTHONPATH=src                 # 或 pip install -e ".[dev]"
 python3 -m avd.cli.app init my_video --preset knowledge_portrait
 python3 -m avd.cli.app script my_video --file script.txt
+python3 -m avd.cli.app voice my_video        # 合成真实配音，按实测时长重建时间轴
 python3 -m avd.cli.app timeline my_video
 python3 -m avd.cli.app render my_video
 python3 -m avd.cli.app preview my_video --port 8765
@@ -17,10 +18,12 @@ python3 -m avd.cli.app preview my_video --port 8765
 
 渲染产物：`my_video/output/<id>.mp4`、`.srt`，以及 `output/bundle/`（工程包：`project.json` + `config.json` + `subtitles.srt` + `manifest.json`）。
 
+> `voice` 需要联网调用 TTS（默认 edge-tts）。离线环境把 `audio.tts_backend` 设为 `silent`，流程其余部分不变。
+
 ## 工作流
 
 ```
-脚本文本 ──► 旁白 + 分镜（可人工增删改）──► 配音与字词级对齐（先定时间）
+脚本文本 ──► 旁白 + 分镜（可人工增删改）──► 真实配音 + 边界对齐（先定时间）
                                                 │
                     ┌───────────────────────────┴───────────────────────────┐
                     ▼                           ▼                           ▼
@@ -39,12 +42,24 @@ python3 -m avd.cli.app preview my_video --port 8765
 | --- | --- |
 | `init <name> --preset` | 创建工程，预设：`knowledge_portrait` / `knowledge_landscape` / `draft_fast` |
 | `script --file` / `--text` | 导入脚本，拆分为旁白与分镜草案 |
-| `align <cues.json> [--apply]` | 校验字级对齐 cue，拼回原稿一致后写回精确时间轴 |
+| `voice [--refresh] [--gap]` | 合成真实配音，实测每句时长后写回时间轴并重建镜头边界 |
+| `align <cues.json> [--apply]` | 校验外部字级对齐 cue，拼回原稿一致后写回精确时间轴 |
 | `timeline` | 查看当前时间轴（镜头、来源、起止、旁白） |
 | `asset add <file> --source stock\|generated --shot <id>` | 素材入库去重，或采纳 AI 快照并绑定到分镜 |
 | `render` | 只重渲内容哈希变化的镜头，合成成片与工程包 |
 | `preview --port` | 启动本地工作台（时间轴 + 逐帧预览 + 单镜编辑 + 增量渲染） |
 | `qc <file.mp4>` | 对成片执行 ffprobe 质检 |
+
+## 真实配音链路
+
+`avd voice` 是「先声后画」的地基——镜头边界来自**实测语音时长**，不是按字数估算。
+
+1. **分块合成**：旁白按 `audio.tts_unit`（`sentence` / `block` / `act`）与 `block_chars` 切成合成单元，改一句只重合成受影响的块。
+2. **内容哈希缓存**：缓存键是 `sha256(块文本 | 音色 | 语速)`，未变的块不重复请求。
+3. **边界回写**：TTS 返回的句级边界映射回旁白行，写入真实 `start_ms` / `end_ms`。中文音色返回句级边界，实测与音频真实时长偏差 < 15 ms。
+4. **主轨合成**：各块按绝对偏移写入同一条 PCM 母带，块间空隙即为停顿，成片音画严格对齐。
+
+音色与语速在 `config.json` 的 `audio` 段：`voice`（如 `zh-CN-XiaoxiaoNeural`）、`speed`、`tts_backend`（`edge` / `volc` / `silent`）。
 
 ## 工作台
 
@@ -58,7 +73,9 @@ python3 -m avd.cli.app preview my_video --port 8765
 
 - **先声后画**：镜头边界由旁白对齐时间推导，不写死秒数；两遍算法延展边界消除黑帧间隙。
 - **全局帧对齐**：编码帧按项目绝对时间采样，成片时长与时间轴一致（误差 ≤ 半帧），同时按镜头做缓存键。
+- **帧内容寻址**：光栅化前按 SVG 内容哈希去重，静态卡片多帧只光栅化一次——40 秒成片全量重渲约 10 秒。
 - **三态来源平等**：`Shot.source` 统一声明来源；AI 分镜必须 `snapshot_id` 入库后才可通过 DSL 校验，保证复现性。
+- **配置即真相**：`config.render` 是输出几何的唯一权威，改配置即刻生效并写回工程文件。
 - **PVK 内核复用**：矢量排版、中文折行、音频对齐与质检沿用 `procedural-video-kit` 的已验证方案，不重复造图形后端。
 - **配置可迁移**：`config_version` 从旧版 v1/v2 自动迁移到 v3，历史 4/5 秒参数仅作为 `tags` 溯源，不再约束时间轴。
 
@@ -68,8 +85,8 @@ python3 -m avd.cli.app preview my_video --port 8765
 PYTHONPATH=src python3 -m pytest -q -p no:pylama
 ```
 
-含 22 项断言，覆盖配置与迁移、DSL 校验、先声后画时间轴、中文排版、SRT/对齐、素材去重与快照、增量渲染端到端、工作台 API。
+含 32 项断言，覆盖配置与迁移、DSL 校验、先声后画时间轴、中文排版、SRT/对齐、素材去重与快照、增量渲染端到端、工作台 API、真实配音合成与缓存。
 
 ## 示例样片
 
-`examples/path_integral/` 是一条真实物理科普选题（费曼路径积分），9 镜 / 38.07s，已跑通 MP4 + SRT + 工程包。
+`examples/path_integral/` 是一条真实物理科普选题（费曼路径积分），9 镜 / 40.87s / 1080×1920，使用真实中文配音，已跑通 MP4 + SRT + 工程包。

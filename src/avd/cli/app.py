@@ -13,7 +13,7 @@ from avd.audio.align import check_alignment, parse_word_cues
 from avd.compose.qc import run_qc
 from avd.config.models import ProjectConfig, load_config, save_config
 from avd.config.presets import get_preset
-from avd.domain.dsl import load_project, save_project
+from avd.domain.dsl import apply_render_config, load_project, save_project
 from avd.domain.scene import Project
 from avd.orchestration.engine import RenderEngine
 from avd.storage.assets import AssetLibrary
@@ -31,7 +31,14 @@ def _project_paths(project_arg: str) -> tuple[Path, Path, Path]:
     project_path = root / "project.json"
     cfg = load_config(config_path)
     proj = load_project(project_path)
+    # The config is authoritative for output geometry; keep the project in step.
+    apply_render_config(proj, cfg)
     return root, cfg, proj
+
+
+def _sync_render_settings(proj: Project, cfg: ProjectConfig) -> Project:
+    """Keep the project's geometry in step with the config."""
+    return apply_render_config(proj, cfg)
 
 
 @app.command()
@@ -109,6 +116,48 @@ def align(
 
 
 @app.command()
+def voice(
+    project_arg: str,
+    refresh: bool = typer.Option(False, "--refresh", help="忽略缓存，重新合成全部语音"),
+    gap_ms: int | None = typer.Option(None, "--gap", help="语音块之间的间隔（毫秒）"),
+) -> None:
+    """Synthesize real narration, measure its true length, and re-derive the timeline.
+
+    This is the voice-first ground truth: shot boundaries come from the
+    measured audio, not from a character-count estimate.
+    """
+    from avd.audio.synthesis import synthesize_narration
+
+    root, cfg, proj = _project_paths(project_arg)
+    audio_dir = root / cfg.storage.audio_dir
+    result = synthesize_narration(
+        proj.narrations,
+        audio_dir,
+        cfg.audio,
+        cache_dir=audio_dir / "cache",
+        gap_ms=cfg.audio.inter_block_gap_ms if gap_ms is None else gap_ms,
+        reuse=not refresh,
+    )
+    if not result.blocks:
+        raise typer.BadParameter("工程没有旁白内容，先执行 avd script")
+
+    applied = 0
+    for line in proj.narrations:
+        timing = result.line_timings.get(line.id)
+        if not timing:
+            continue
+        line.start_ms, line.end_ms = timing
+        applied += 1
+
+    build_timeline(proj, cfg)
+    save_project(proj, root / "project.json")
+    console.print(f"[green]已合成[/green] {result.summary()}")
+    console.print(f"写回真实时长: {applied}/{len(proj.narrations)} 句 | 音轨: {result.master_path}")
+    if applied < len(proj.narrations):
+        console.print("[yellow]![/yellow] 部分旁白未能精确对齐，已按块内比例分配")
+
+
+@app.command()
 def timeline(project_arg: str) -> None:
     """Show the current voice-first timeline."""
     _, _, proj = _project_paths(project_arg)
@@ -174,6 +223,8 @@ def render(project_arg: str) -> None:
     root, cfg, proj = _project_paths(project_arg)
     engine = RenderEngine(proj, cfg, root)
     build_timeline(proj, cfg)
+    # Persist the resolved geometry so the project file matches what was rendered.
+    save_project(proj, root / "project.json")
     result = engine.run()
     console.print(
         f"[green]完成[/green] {result.output_mp4.name} | 帧 {result.frame_count} | "

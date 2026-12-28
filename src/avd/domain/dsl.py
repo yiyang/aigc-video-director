@@ -124,6 +124,19 @@ def clip_hash(project: Project, clip_id: str, algorithm: str = "sha256") -> str:
     return digest.hexdigest()
 
 
+def apply_render_config(project: Project, cfg) -> Project:
+    """Make the project adopt the render settings from the config.
+
+    ``config.render`` is the single source of truth for output geometry.
+    Without this sync, changing the config silently leaves the project at
+    its old resolution and the render ignores the new setting.
+    """
+    project.width = cfg.render.width
+    project.height = cfg.render.height
+    project.fps = cfg.render.fps
+    return project
+
+
 def save_project(project: Project, path: str | Path) -> Path:
     validate_project(project)
     target = Path(path)

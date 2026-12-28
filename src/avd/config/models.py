@@ -14,7 +14,7 @@ import os
 from pathlib import Path
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator, model_validator
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 CONFIG_VERSION = 3
 ShotSource = Literal["vector", "stock", "generated"]
@@ -73,6 +73,7 @@ class AudioConfig(BaseModel):
     channels: int = Field(default=1, ge=1, le=8)
     tts_unit: Literal["block", "sentence", "act"] = "block"
     block_chars: int = Field(default=220, ge=20)
+    inter_block_gap_ms: int = Field(default=120, ge=0, le=5000)
     bgm_path: str | None = None
     bgm_gain_db: float = Field(default=-18.0, ge=-60.0, le=12.0)
     target_lufs: float = Field(default=-16.0, ge=-40.0, le=-6.0)
@@ -102,6 +103,7 @@ class StorageConfig(BaseModel):
     snapshot_dir: str = "work/snapshots"
     cache_dir: str = "work/cache"
     render_dir: str = "work/render"
+    audio_dir: str = "work/audio"
     output_dir: str = "output"
     hash_algorithm: Literal["sha256", "blake2b"] = "sha256"
     wal_mode: bool = True

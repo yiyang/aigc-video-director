@@ -1,9 +1,8 @@
-"""TTS backend protocol and deterministic silent backend."""
+"""TTS backend protocol, block synthesis API and the offline silent backend."""
 
 from __future__ import annotations
 
 import math
-import struct
 import wave
 from dataclasses import dataclass, field
 from pathlib import Path
@@ -34,13 +33,36 @@ class AudioSegment:
 class TTSBackend(Protocol):
     name: str
 
-    def synthesize(self, lines: list[NarrationLine], out_dir: Path, cfg: AudioConfig) -> list[TTSSegment]: ...
+    def synthesize_block(self, text: str, target: Path, cfg: AudioConfig) -> list[TTSSegment]:
+        """Synthesize one block of text into ``target`` and return its cues."""
+
+    def synthesize(self, lines: list[NarrationLine], out_dir: Path, cfg: AudioConfig) -> list[TTSSegment]:
+        """Synthesize each narration line separately."""
 
 
 class SilentTTSBackend:
-    """Offline / CI backend: produces exact-duration silent PCM WAV files."""
+    """Offline / CI backend: produces exact-duration silent PCM WAV files.
+
+    It emits one cue per line so downstream alignment logic behaves the same
+    way as with a real backend.
+    """
 
     name = "silent"
+
+    def synthesize_block(self, text: str, target: Path, cfg: AudioConfig) -> list[TTSSegment]:
+        target.parent.mkdir(parents=True, exist_ok=True)
+        duration_ms = max(1, round(len(text) * 180))
+        _write_silence_wav(target, duration_ms, cfg.sample_rate, cfg.channels)
+        return [
+            TTSSegment(
+                id=target.stem,
+                text=text,
+                start_ms=0,
+                end_ms=duration_ms,
+                audio_path=target,
+                word_cues=[{"text": text, "start_ms": 0, "end_ms": duration_ms}],
+            )
+        ]
 
     def synthesize(self, lines: list[NarrationLine], out_dir: Path, cfg: AudioConfig) -> list[TTSSegment]:
         out_dir.mkdir(parents=True, exist_ok=True)
@@ -50,7 +72,14 @@ class SilentTTSBackend:
             path = out_dir / f"{line.id}.wav"
             _write_silence_wav(path, duration_ms, cfg.sample_rate, cfg.channels)
             result.append(
-                TTSSegment(id=line.id, text=line.text, start_ms=line.start_ms, end_ms=line.end_ms, audio_path=path)
+                TTSSegment(
+                    id=line.id,
+                    text=line.text,
+                    start_ms=line.start_ms,
+                    end_ms=line.end_ms,
+                    audio_path=path,
+                    word_cues=[{"text": line.text, "start_ms": 0, "end_ms": duration_ms}],
+                )
             )
         return result
 
