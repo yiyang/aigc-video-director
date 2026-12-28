@@ -3,8 +3,8 @@
 import pytest
 from pydantic import ValidationError
 
-from aigc_director.domain.enums import AspectRatio, JobStatus, RhythmStyle, ShotKind
-from aigc_director.domain.models import JobRecord, Shot, StoryInput, Storyboard, Timeline, TimelineEntry
+from aigc_director.domain.enums import AspectRatio, JobStatus, RhythmStyle
+from aigc_director.domain.models import JobRecord, Shot, Storyboard, StoryInput, Timeline, TimelineEntry
 
 
 def test_story_input_sanitizes_output_name():

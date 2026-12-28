@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import hashlib
 import re
-from typing import Protocol
 
 from aigc_director.domain.enums import RhythmStyle, ShotKind, TransitionKind
 from aigc_director.domain.errors import ScriptError

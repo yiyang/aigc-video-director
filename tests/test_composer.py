@@ -1,6 +1,6 @@
 """分镜拆解、可选 LLM 与质检测试。"""
 
-from aigc_director.domain.enums import RhythmStyle, ShotKind
+from aigc_director.domain.enums import ShotKind
 from aigc_director.script.composer import StoryboardComposer, extract_keywords, split_sentences, validate_storyboard
 from aigc_director.timeline.planner import plan_duration
 

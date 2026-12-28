@@ -8,7 +8,10 @@ from aigc_director.domain.models import VisualStyle
 _STYLE_SPEC: dict[str, dict[str, object]] = {
     "cinematic": {
         "name": "电影感",
-        "prompt": "电影画面，宽银幕构图，戏剧性光影，电影级调色，氛围感，故事性，摄影机运动感，专业电影镜头，无文字，纯画面",
+        "prompt": (
+            "电影画面，宽银幕构图，戏剧性光影，电影级调色，氛围感，故事性，"
+            "摄影机运动感，专业电影镜头，无文字，纯画面"
+        ),
         "keywords": ("电影", "戏剧光", "宽屏", "氛围", "故事性", "镜头感", "电影摄影", "无字"),
         "palette": ("#101828", "#29374F", "#C98A4B", "#F2E4CE", "#8EA9C1"),
         "accent": "#E3A857",

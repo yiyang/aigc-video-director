@@ -3,6 +3,7 @@
 import pytest
 
 from aigc_director.domain.errors import PlanningError
+from aigc_director.script.composer import StoryboardComposer
 from aigc_director.timeline.planner import plan_duration
 from aigc_director.timeline.timeline import (
     build_timeline,
@@ -10,7 +11,6 @@ from aigc_director.timeline.timeline import (
     positions_for_style,
     render_srt,
 )
-from aigc_director.script.composer import StoryboardComposer
 
 
 def test_format_srt_time():

@@ -2,7 +2,18 @@
 
 import pytest
 
+from aigc_director.domain.enums import AspectRatio, RhythmStyle
 from aigc_director.settings import Settings
+
+
+def test_settings_env_defaults_applied(monkeypatch: pytest.MonkeyPatch):
+    monkeypatch.setenv("DIRECTOR_STYLE", "dark")
+    monkeypatch.setenv("DIRECTOR_RHYTHM", "movie")
+    monkeypatch.setenv("DIRECTOR_ASPECT", "16:9")
+    s = Settings.from_env(dotenv=False)
+    assert s.default_style == "dark"
+    assert s.default_rhythm is RhythmStyle.MOVIE
+    assert s.default_aspect is AspectRatio.LANDSCAPE
 
 
 def test_settings_redaction():

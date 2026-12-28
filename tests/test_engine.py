@@ -7,7 +7,6 @@ import pytest
 
 from aigc_director.domain.enums import JobStatus
 from aigc_director.domain.errors import JobError
-from aigc_director.domain.models import StoryInput
 from aigc_director.engine.orchestrator import DirectorEngine
 from aigc_director.render.ffmpeg import duration_sec, ffmpeg_available
 from aigc_director.render.vector import VectorFrameRenderer

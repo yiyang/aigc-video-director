@@ -74,14 +74,18 @@ src/aigc_director/
 | `DIRECTOR_OUTPUT_DIR` | 产物目录，默认 `./outputs` |
 | `DIRECTOR_TARGET_DURATION` / `DIRECTOR_TOLERANCE` | 目标总时长与容差 |
 | `DIRECTOR_SEGMENT_OPTIONS` | 允许的逐镜时长，默认 `4,5` |
+| `DIRECTOR_STYLE` / `DIRECTOR_RHYTHM` / `DIRECTOR_ASPECT` | CLI 未显式指定时的默认风格 / 节奏（`manju`/`movie`）/ 画幅（`9:16`/`16:9`/`1:1`） |
 | `DIRECTOR_FPS` | 帧率，默认 24 |
 
 ## 验证
 
 ```bash
-python3 -m pytest -q
+ruff check src tests
 python3 -m mypy src
+python3 -m pytest -q
 ```
+
+GitHub Actions CI 在 Python 3.11 / 3.12 矩阵上自动执行上述全部检查。
 
 ## License
 

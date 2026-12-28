@@ -34,22 +34,24 @@ class Settings:
     def from_env(cls, dotenv: bool = True) -> Settings:
         if dotenv:
             load_dotenv(override=False)
-        options = tuple(
-            sorted({int(x.strip()) for x in os.getenv("DIRECTOR_SEGMENT_OPTIONS", "4,5").split(",") if x.strip()})
-        )
-        rhythm = os.getenv("DIRECTOR_RHYTHM", "manju")
-        aspect = os.getenv("DIRECTOR_ASPECT", "9:16")
+        raw_options = os.getenv("DIRECTOR_SEGMENT_OPTIONS", "4,5").split(",")
+        options = tuple(sorted({int(x.strip()) for x in raw_options if x.strip()}))
         return cls(
             data_dir=Path(os.getenv("DIRECTOR_DATA_DIR", "./data")),
             output_dir=Path(os.getenv("DIRECTOR_OUTPUT_DIR", "./outputs")),
             ark_api_key=os.getenv("ARK_API_KEY", ""),
-            ark_api_base=os.getenv("ARK_API_BASE", "https://ark.cn-beijing.volces.com/api/v3/chat/completions"),
+            ark_api_base=os.getenv(
+                "ARK_API_BASE", "https://ark.cn-beijing.volces.com/api/v3/chat/completions"
+            ),
             ark_chat_model=os.getenv("ARK_CHAT_MODEL", "doubao-seed-1-6-251015"),
             target_duration_sec=int(os.getenv("DIRECTOR_TARGET_DURATION", "30")),
             tolerance_sec=int(os.getenv("DIRECTOR_TOLERANCE", "2")),
             segment_duration_options=options or (4, 5),
             min_segment_sec=int(os.getenv("DIRECTOR_MIN_SEGMENT", "4")),
             max_segments=int(os.getenv("DIRECTOR_MAX_SEGMENTS", "10")),
+            default_style=os.getenv("DIRECTOR_STYLE", "cinematic"),
+            default_rhythm=RhythmStyle(os.getenv("DIRECTOR_RHYTHM", "manju")),
+            default_aspect=AspectRatio(os.getenv("DIRECTOR_ASPECT", "9:16")),
             fps=int(os.getenv("DIRECTOR_FPS", "24")),
             force_no_audio=os.getenv("DIRECTOR_FORCE_NO_AUDIO", "0") == "1",
         )

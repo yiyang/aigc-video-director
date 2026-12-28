@@ -17,7 +17,7 @@ from aigc_director.script.composer import validate_storyboard
 from aigc_director.script.styles import list_styles
 from aigc_director.settings import Settings
 from aigc_director.timeline.planner import plan_duration
-from aigc_director.timeline.timeline import build_timeline, render_srt
+from aigc_director.timeline.timeline import render_srt
 
 app = typer.Typer(help="确定性程序化视频生产系统", no_args_is_help=True)
 console = Console()
@@ -74,8 +74,8 @@ def plan(
 def storyboard(
     script: str = typer.Option(..., "--script", "-s", help="剧本提示词"),
     theme: str = typer.Option("未命名故事", "--theme"),
-    style: str = typer.Option("cinematic", "--style"),
-    rhythm: RhythmStyle = typer.Option(RhythmStyle.MANJU, "--rhythm"),
+    style: str | None = typer.Option(None, "--style", help="视觉风格，默认取 DIRECTOR_STYLE"),
+    rhythm: RhythmStyle | None = typer.Option(None, "--rhythm", help="默认取 DIRECTOR_RHYTHM"),
     target: int = typer.Option(30, "--target"),
     max_segments: int = typer.Option(10, "--max-segments"),
     srt_out: Path | None = typer.Option(None, "--srt-out", help="输出 SRT 路径"),
@@ -83,8 +83,11 @@ def storyboard(
     """生成分镜与质检报告（纯离线，不渲染）。"""
     settings = Settings.from_env()
     story = StoryInput(
-        theme=theme, summary=script[:200], script_prompt=script, style=style,
-        rhythm_style=rhythm, target_duration_sec=target, max_segments=max_segments,
+        theme=theme, summary=script[:200], script_prompt=script,
+        style=style or settings.default_style,
+        rhythm_style=rhythm or settings.default_rhythm,
+        aspect_ratio=settings.default_aspect,
+        target_duration_sec=target, max_segments=max_segments,
     )
     engine = _engine(settings)
     job = engine.create_job(story)
@@ -102,7 +105,10 @@ def storyboard(
             f"{shot.duration_sec}s", shot.transition.value, shot.golden_hook[:38],
         )
     console.print(table)
-    console.print(f"质检 [bold]{quality.score:.0f}[/bold] 分，通过: {quality.passed}，总时长: {job.timeline.total_sec}s")
+    console.print(
+        f"质检 [bold]{quality.score:.0f}[/bold] 分，"
+        f"通过: {quality.passed}，总时长: {job.timeline.total_sec}s"
+    )
     if srt_out:
         srt_out.parent.mkdir(parents=True, exist_ok=True)
         srt_out.write_text(render_srt(job.timeline), encoding="utf-8")
@@ -113,21 +119,25 @@ def storyboard(
 def render(
     script: str = typer.Option(..., "--script", "-s"),
     theme: str = typer.Option("未命名故事", "--theme"),
-    style: str = typer.Option("cinematic", "--style"),
-    rhythm: RhythmStyle = typer.Option(RhythmStyle.MANJU, "--rhythm"),
-    aspect: AspectRatio = typer.Option(AspectRatio.VERTICAL, "--aspect"),
+    style: str | None = typer.Option(None, "--style", help="视觉风格，默认取 DIRECTOR_STYLE"),
+    rhythm: RhythmStyle | None = typer.Option(None, "--rhythm", help="默认取 DIRECTOR_RHYTHM"),
+    aspect: AspectRatio | None = typer.Option(None, "--aspect", help="默认取 DIRECTOR_ASPECT"),
     target: int = typer.Option(30, "--target"),
     max_segments: int = typer.Option(10, "--max-segments"),
     output_name: str | None = typer.Option(None, "--output-name"),
     burn_srt: bool = typer.Option(True, "--burn-srt/--no-burn-srt"),
 ) -> None:
     """端到端渲染：分镜 → 矢量帧 → 片段 → 合成 MP4 + SRT + manifest。"""
+    settings = Settings.from_env()
     story = StoryInput(
-        theme=theme, summary=script[:200], script_prompt=script, style=style,
-        rhythm_style=rhythm, aspect_ratio=aspect, target_duration_sec=target,
+        theme=theme, summary=script[:200], script_prompt=script,
+        style=style or settings.default_style,
+        rhythm_style=rhythm or settings.default_rhythm,
+        aspect_ratio=aspect or settings.default_aspect,
+        target_duration_sec=target,
         max_segments=max_segments, output_name=output_name,
     )
-    job = _engine().run(story, burn_srt=burn_srt)
+    job = _engine(settings).run(story, burn_srt=burn_srt)
     console.print(f"作业 [bold]{job.job_id}[/bold] 状态: {job.status.value}")
     for artifact in job.artifacts:
         if artifact.kind.value == "video":

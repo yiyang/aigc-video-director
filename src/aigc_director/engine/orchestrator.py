@@ -108,7 +108,7 @@ class DirectorEngine:
         if job.status is JobStatus.PLANNED:
             plan = self.plan(job_id)
             board = self.composer.compose(job.input, plan)
-            style = get_style(board.style_key)
+            get_style(board.style_key)  # 提前校验风格合法，未知风格抛 ScriptError
             timeline = build_timeline(
                 board,
                 plan,
