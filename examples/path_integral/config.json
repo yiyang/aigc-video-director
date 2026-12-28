@@ -1,0 +1,91 @@
+{
+  "config_version": 3,
+  "name": "path_integral",
+  "title": "",
+  "preset": "draft_fast",
+  "timeline": {
+    "voice_first": true,
+    "align_tolerance_ms": 80.0,
+    "shot_padding_ms": 120,
+    "min_shot_ms": 700,
+    "max_shot_ms": null,
+    "group_lines_per_shot": 1,
+    "beat_interval_ms": 2000,
+    "snap_to_beat": false
+  },
+  "render": {
+    "width": 540,
+    "height": 960,
+    "fps": 15,
+    "backend": "svg",
+    "font_family": "Noto Sans CJK SC, PingFang SC, Microsoft YaHei, sans-serif",
+    "fallback_fonts": [
+      "DejaVu Sans",
+      "sans-serif"
+    ],
+    "background": "#0B1020",
+    "foreground": "#F5F7FA",
+    "accent": "#38BDF8",
+    "pixel_ratio": 1
+  },
+  "audio": {
+    "tts_backend": "silent",
+    "voice": "zh-CN-XiaoxiaoNeural",
+    "speed": 1.0,
+    "sample_rate": 24000,
+    "channels": 1,
+    "tts_unit": "block",
+    "block_chars": 220,
+    "bgm_path": null,
+    "bgm_gain_db": -18.0,
+    "target_lufs": -16.0,
+    "min_readable_ms_per_char": 55.0
+  },
+  "compose": {
+    "container": "mp4",
+    "video_codec": "libopenh264",
+    "audio_codec": "none",
+    "crf": 28,
+    "preset": "ultrafast",
+    "pix_fmt": "yuv420p",
+    "movflags": "+faststart",
+    "max_black_frame_sec": 0.5,
+    "min_audio_rms_db": -55.0,
+    "max_duration_drift_ms": 250
+  },
+  "storage": {
+    "db_path": "work/avd.sqlite3",
+    "asset_dir": "work/assets",
+    "snapshot_dir": "work/snapshots",
+    "cache_dir": "work/cache",
+    "render_dir": "work/render",
+    "output_dir": "output",
+    "hash_algorithm": "sha256",
+    "wal_mode": true
+  },
+  "sources": {
+    "default_source": "vector",
+    "allow_stock": true,
+    "allow_generated": true,
+    "require_snapshot_for_generated": true,
+    "require_checksum_for_stock": true,
+    "max_generated_retries": 2
+  },
+  "pvk": {
+    "enabled": true,
+    "root": null,
+    "prefer_pvk_render": false,
+    "fallback_to_builtin": true
+  },
+  "backends": {
+    "provider": "none",
+    "api_base": null,
+    "chat_model": null,
+    "tts_model": null,
+    "image_model": null,
+    "video_model": null,
+    "timeout_sec": 60.0,
+    "max_retries": 3
+  },
+  "tags": {}
+}

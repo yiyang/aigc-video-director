@@ -1,141 +1,75 @@
-# 智能视频导演系统 (AIGC Video Director)
+# AVD · 可编辑的多模态视频生产工作台
 
-基于火山引擎的多智能体视频生成系统，用于制作约30秒短视频成片（分镜拼接自动合成）。
-
-
-## 核心特性
-
-- **多智能体协作架构**：剧本创作、视觉设计、节奏规划和质量检测智能体协同工作
-- **约30秒成片制作**：
-  - 单镜时长：最少4秒，仅允许4/5秒混合（避免过短镜头）
-  - 总时长：目标30秒±2秒容差，系统自动优化镜头数与时长分配
-  - 分镜数量：最多10镜，按节奏风格智能规划
-  - 转场策略：按剧情决定是否尾帧续接
-  - 自动合成：ffmpeg单段合成，默认保留音轨（可配置去音）
-- **12种专业视觉风格**：电影感、写实摄影、漫画风格等
-- **纯视觉叙事**：画面严格无任何文字元素（无字幕/对白框/水印/UI）
+> 以脚本与毫秒级时间轴为唯一事实源，混合程序化信息图、真实素材与 AI 氛围镜头；先声后画，逐镜可编辑、可回滚、增量重渲，确定性交付。
+>
+> 产品定义与取舍见 [`PRODUCT.md`](PRODUCT.md)。旧版「30 秒 / 4-5 秒硬约束 / 纯视觉无字」实现已归档在 [`legacy/`](legacy/)。
 
 ## 快速开始
 
-### 环境要求
-
-- Python 3.7+
-- FFmpeg（用于视频处理）
-- Nginx（可选，用于图片服务器）
-
-### 安装步骤
-
-1. 克隆项目
-   ```bash
-   git clone https://github.com/yiyang/aigc_video_director.git
-   cd aigc_video_director
-   ```
-
-2. 安装依赖
-   ```bash
-   pip install -r requirements.txt
-   ```
-
-3. 安装系统依赖
-   - Ubuntu/Debian：
-     ```bash
-     sudo apt update
-     sudo apt install ffmpeg nginx
-     ```
-   - macOS：
-     ```bash
-     brew install ffmpeg nginx
-     ```
-
-4. 配置API密钥
-   在`config.py`中配置火山引擎API密钥：
-   ```python
-   VOLC_CONFIG = {
-       "api_key": "your-api-key-here",
-       # 其他配置
-   }
-   ```
-
-5. 运行系统
-   ```bash
-   python main.py
-   ```
-
-## 使用方法
-
-### 交互式运行
-
-1. 启动系统后选择运行模式（交互模式、示例模式或快速测试）
-2. 输入故事信息（主题、梗概、角色描述、视觉风格）
-3. 确认生成设置，系统将自动生成视频
-
-### 代码调用
-
-```python
-from video_generator import VideoGenerator
-from models import StoryInput
-
-# 初始化生成器
-generator = VideoGenerator()
-
-# 准备输入数据
-story_input = StoryInput(
-    theme="故事主题",
-    summary="故事描述",
-    characters="角色信息",
-    style="cinematic",  # 视觉风格
-    output_name="输出名称"
-)
-
-# 生成视频系列
-result = generator.generate_continuous_series(story_input)
+```bash
+export PYTHONPATH=src                 # 或 pip install -e ".[dev]"
+python3 -m avd.cli.app init my_video --preset knowledge_portrait
+python3 -m avd.cli.app script my_video --file script.txt
+python3 -m avd.cli.app timeline my_video
+python3 -m avd.cli.app render my_video
+python3 -m avd.cli.app preview my_video --port 8765
 ```
 
-## 项目结构
+渲染产物：`my_video/output/<id>.mp4`、`.srt`，以及 `output/bundle/`（工程包：`project.json` + `config.json` + `subtitles.srt` + `manifest.json`）。
+
+## 工作流
 
 ```
-aigc_video_director/
-├── config.py                  # 配置和常量定义
-├── models.py                  # 数据模型定义
-├── utils.py                   # 工具函数集合（含时长规划器、ffmpeg合成）
-├── agents.py                  # 多智能体系统
-├── video_generator.py         # 视频生成核心（含无字兜底校验）
-├── main.py                    # 主程序入口
-├── test_duration_planner.py   # 单元测试（时长分布、音频保留、无字输出）
-├── requirements.txt           # Python依赖
-└── README.md                  # 项目说明
+脚本文本 ──► 旁白 + 分镜（可人工增删改）──► 配音与字词级对齐（先定时间）
+                                                │
+                    ┌───────────────────────────┴───────────────────────────┐
+                    ▼                           ▼                           ▼
+             vector 程序化                stock 真实素材              generated AI 镜头
+          数字准 · 中文排版清晰           哈希去重 · 裁切入库           采纳即快照，不再调用模型
+                    └───────────────────────────┬───────────────────────────┘
+                                                ▼
+                              毫秒级时间轴（唯一事实源，无黑帧间隙）
+                                                ▼
+                     内容哈希增量重渲 ──► 质检闸 ──► MP4 / SRT / 工程包
 ```
 
-## 配置说明
+## 命令一览
 
-关键配置项（`config.py` 中 `VIDEO_CONFIG`）：
+| 命令 | 作用 |
+| --- | --- |
+| `init <name> --preset` | 创建工程，预设：`knowledge_portrait` / `knowledge_landscape` / `draft_fast` |
+| `script --file` / `--text` | 导入脚本，拆分为旁白与分镜草案 |
+| `align <cues.json> [--apply]` | 校验字级对齐 cue，拼回原稿一致后写回精确时间轴 |
+| `timeline` | 查看当前时间轴（镜头、来源、起止、旁白） |
+| `asset add <file> --source stock\|generated --shot <id>` | 素材入库去重，或采纳 AI 快照并绑定到分镜 |
+| `render` | 只重渲内容哈希变化的镜头，合成成片与工程包 |
+| `preview --port` | 启动本地工作台（时间轴 + 逐帧预览 + 单镜编辑 + 增量渲染） |
+| `qc <file.mp4>` | 对成片执行 ffprobe 质检 |
 
-- `target_total_duration`: 目标总时长（秒），默认30
-- `target_total_tolerance`: 容差范围（秒），默认±2
-- `segment_duration_min`: 单镜最小时长（秒），默认4
-- `segment_duration_options`: 允许的单镜时长选项，默认 `[4, 5]`
-- `max_segments`: 最多分镜数，默认10
-- `force_no_audio`: 合成时是否去音轨，默认 `False`（保留音轨）
+## 工作台
+
+`avd preview my_video` 后打开 `http://127.0.0.1:8765`：
+
+- 底部时间轴按素材来源着色（`vector` 蓝 / `stock` 绿 / `generated` 紫），点击镜头定点预览；
+- 右侧可改标题、模板、来源与参数（JSON），保存即重排时间轴；
+- 「增量渲染」只重算变更镜头，并展示 dirty / cached 与 QC 结果。
+
+## 核心设计
+
+- **先声后画**：镜头边界由旁白对齐时间推导，不写死秒数；两遍算法延展边界消除黑帧间隙。
+- **全局帧对齐**：编码帧按项目绝对时间采样，成片时长与时间轴一致（误差 ≤ 半帧），同时按镜头做缓存键。
+- **三态来源平等**：`Shot.source` 统一声明来源；AI 分镜必须 `snapshot_id` 入库后才可通过 DSL 校验，保证复现性。
+- **PVK 内核复用**：矢量排版、中文折行、音频对齐与质检沿用 `procedural-video-kit` 的已验证方案，不重复造图形后端。
+- **配置可迁移**：`config_version` 从旧版 v1/v2 自动迁移到 v3，历史 4/5 秒参数仅作为 `tags` 溯源，不再约束时间轴。
 
 ## 测试
 
-时长规划器是纯函数，不调用任何 API、不需要 API Key：
-
 ```bash
-pip install -r requirement.txt
-python3 test_duration_planner.py
+PYTHONPATH=src python3 -m pytest -q -p no:pylama
 ```
 
-覆盖的规则：
-- 4/5 秒混合，总时长 30±2 秒
-- 多个 5 秒镜头分散，不堆在片头
-- 漫剧（多切）与电影（少切）的镜头数差异
-- `max_segments` 硬上限、非法单镜时长报错、极短目标退化为单镜
+含 22 项断言，覆盖配置与迁移、DSL 校验、先声后画时间轴、中文排版、SRT/对齐、素材去重与快照、增量渲染端到端、工作台 API。
 
-另两项是人工验收，不随单测跑：
-- 音频保留：默认保留音轨、可配置去音（需本机安装 ffmpeg/ffprobe）
-- 无字输出：提示词兜底补齐"无文字/无字幕/纯画面"约束
+## 示例样片
 
-## 许可证
-
-本项目采用 [MIT 许可证](LICENSE)。
+`examples/path_integral/` 是一条真实物理科普选题（费曼路径积分），9 镜 / 38.07s，已跑通 MP4 + SRT + 工程包。

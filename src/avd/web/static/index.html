@@ -1,0 +1,147 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>AVD 工作台</title>
+<style>
+  :root { --bg:#0b1020; --card:#141c31; --line:#26324f; --fg:#eef2f9; --muted:#94a3b8; --accent:#38bdf8; --ok:#22c55e; --warn:#f59e0b; --gen:#a78bfa; --stock:#34d399; }
+  * { box-sizing:border-box; }
+  body { margin:0; background:var(--bg); color:var(--fg); font:14px/1.5 system-ui,-apple-system,"PingFang SC","Noto Sans CJK SC",sans-serif; }
+  header { display:flex; align-items:center; gap:16px; padding:14px 20px; border-bottom:1px solid var(--line); }
+  header h1 { margin:0; font-size:18px; letter-spacing:.5px; }
+  header .meta { color:var(--muted); font-size:12px; }
+  button { background:var(--accent); color:#08111f; border:0; border-radius:8px; padding:9px 16px; font-weight:600; cursor:pointer; font-size:13px; }
+  button.ghost { background:transparent; color:var(--fg); border:1px solid var(--line); }
+  button:disabled { opacity:.5; cursor:wait; }
+  main { display:grid; grid-template-columns: minmax(260px, 420px) 1fr; gap:18px; padding:18px 20px; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:12px; padding:14px; }
+  .card h2 { margin:0 0 10px; font-size:13px; color:var(--muted); font-weight:600; letter-spacing:.5px; }
+  .preview { display:flex; justify-content:center; align-items:flex-start; min-height:460px; }
+  .preview img { max-height:62vh; max-width:100%; border-radius:8px; border:1px solid var(--line); background:#000; }
+  label { display:block; margin:10px 0 4px; font-size:12px; color:var(--muted); }
+  input, select, textarea { width:100%; background:var(--bg); color:var(--fg); border:1px solid var(--line); border-radius:7px; padding:8px 10px; font:inherit; }
+  textarea { min-height:110px; font-family:ui-monospace,Menlo,monospace; font-size:12px; }
+  .row { display:flex; gap:10px; }
+  .row > * { flex:1; }
+  .timeline-wrap { padding:0 20px 22px; }
+  .timeline { display:flex; height:58px; border-radius:8px; overflow:hidden; border:1px solid var(--line); }
+  .clip { position:relative; border-right:1px solid var(--bg); padding:6px 8px; cursor:pointer; overflow:hidden; transition:filter .15s; }
+  .clip:hover { filter:brightness(1.25); }
+  .clip.active { outline:2px solid var(--fg); outline-offset:-2px; }
+  .clip.vector { background:#1d3a5c; }
+  .clip.stock { background:#15523f; }
+  .clip.generated { background:#3d2c66; }
+  .clip .t { font-size:11px; font-weight:600; white-space:nowrap; text-overflow:ellipsis; overflow:hidden; }
+  .clip .s { font-size:10px; color:var(--muted); }
+  .narr { margin:8px 0 0; font-size:12px; color:var(--muted); }
+  .narr b { color:var(--fg); }
+  .result { margin-top:12px; font-size:12px; white-space:pre-wrap; color:var(--muted); }
+  .result .ok { color:var(--ok); }
+  .result .err { color:var(--warn); }
+</style>
+</head>
+<body>
+<header>
+  <h1>AVD 工作台</h1>
+  <span class="meta" id="meta"></span>
+  <span style="flex:1"></span>
+  <button class="ghost" id="reload">刷新</button>
+  <button id="renderBtn">增量渲染</button>
+</header>
+<main>
+  <div class="card preview"><img id="frame" alt="逐帧预览"></div>
+  <div class="card">
+    <h2>镜头编辑</h2>
+    <div id="editorHint" class="meta">点击时间轴上的镜头进行编辑</div>
+    <div id="editor" style="display:none">
+      <label>标题</label><input id="fTitle">
+      <div class="row">
+        <div><label>模板</label><select id="fTemplate">
+          <option value="title_card">title_card</option>
+          <option value="narration_card">narration_card</option>
+          <option value="chart_card">chart_card</option>
+          <option value="quote_card">quote_card</option>
+          <option value="section_card">section_card</option>
+        </select></div>
+        <div><label>素材来源</label><select id="fSource">
+          <option value="vector">vector · 程序化</option>
+          <option value="stock">stock · 真实素材</option>
+          <option value="generated">generated · AI 快照</option>
+        </select></div>
+      </div>
+      <label>参数（JSON）</label><textarea id="fParams"></textarea>
+      <div style="margin-top:12px"><button id="saveBtn">保存并重排时间轴</button></div>
+      <div class="narr" id="narrBox"></div>
+    </div>
+    <div class="result" id="result"></div>
+  </div>
+</main>
+<div class="timeline-wrap">
+  <div class="card">
+    <h2>时间轴 · 先声后画</h2>
+    <div class="timeline" id="timeline"></div>
+    <div class="narr" id="tlMeta"></div>
+  </div>
+</div>
+<script>
+let state = null, selected = null;
+const $ = id => document.getElementById(id);
+async function load() {
+  state = await (await fetch('/api/state')).json();
+  $('meta').textContent = `${state.name} · ${(state.duration_ms/1000).toFixed(2)}s · ${state.fps}fps · ${state.clips.length} 镜`;
+  const tl = $('timeline'); tl.innerHTML = '';
+  state.clips.forEach(c => {
+    const shot = state.shots[c.shot_id] || {};
+    const div = document.createElement('div');
+    div.className = 'clip ' + c.source + (selected === c.shot_id ? ' active' : '');
+    div.style.flex = String(Math.max(1, c.duration_ms));
+    div.innerHTML = `<div class="t">${(shot.title || c.id).replace(/</g,'&lt;')}</div><div class="s">${c.source} · ${(c.duration_ms/1000).toFixed(2)}s</div>`;
+    div.onclick = () => select(c);
+    tl.appendChild(div);
+  });
+  const dirty = state.last_render ? `上次渲染重渲 ${state.last_render.dirty_clips.length} 镜 / 复用 ${state.last_render.cached_clips.length} 镜` : '尚未渲染';
+  $('tlMeta').innerHTML = `<b>增量状态：</b>${dirty}`;
+  if (selected) showEditor(selected);
+}
+function select(clip) {
+  selected = clip.shot_id;
+  const t = Math.round((clip.start_ms + clip.duration_ms / 2));
+  $('frame').src = `/api/frame?t=${t}`;
+  load();
+}
+function showEditor(shotId) {
+  const shot = state.shots[shotId]; if (!shot) return;
+  $('editorHint').style.display = 'none'; $('editor').style.display = 'block';
+  $('fTitle').value = shot.title || '';
+  $('fTemplate').value = shot.template || 'narration_card';
+  $('fSource').value = shot.source || 'vector';
+  $('fParams').value = JSON.stringify(shot.params || {}, null, 2);
+  const lines = state.narrations.filter(n => (shot.narration_ids || []).includes(n.id));
+  $('narrBox').innerHTML = '<b>对应旁白</b><br>' + lines.map(n => `${(n.start_ms/1000).toFixed(2)}–${(n.end_ms/1000).toFixed(2)}s：${n.text.replace(/</g,'&lt;')}`).join('<br>');
+}
+$('saveBtn').onclick = async () => {
+  let params;
+  try { params = JSON.parse($('fParams').value || '{}'); }
+  catch (e) { $('result').innerHTML = `<span class="err">参数 JSON 非法：${e.message}</span>`; return; }
+  const r = await fetch(`/api/shots/${selected}`, {method:'POST', headers:{'Content-Type':'application/json'},
+    body: JSON.stringify({title:$('fTitle').value, template:$('fTemplate').value, source:$('fSource').value, params})});
+  const body = await r.json();
+  if (!r.ok) { $('result').innerHTML = `<span class="err">${body.detail || '保存失败'}</span>`; return; }
+  $('result').innerHTML = '<span class="ok">已保存并重排时间轴</span>';
+  state = body; load();
+};
+$('renderBtn').onclick = async () => {
+  $('renderBtn').disabled = true;
+  $('result').textContent = '正在增量渲染…';
+  const r = await (await fetch('/api/render', {method:'POST'})).json();
+  const qc = r.qc ? `${r.qc.ok ? 'PASS' : 'FAIL'} · ${r.qc.width}×${r.qc.height} · ${r.qc.duration_sec.toFixed(2)}s` : '跳过';
+  $('result').innerHTML = `<span class="ok">渲染完成</span> · 帧 ${r.frame_count} · 重渲 ${r.dirty_clips.length} 镜 / 复用 ${r.cached_clips.length} 镜 · QC ${qc}\n${r.output_mp4}`;
+  $('renderBtn').disabled = false;
+  load();
+};
+$('reload').onclick = load;
+load();
+</script>
+</body>
+</html>
