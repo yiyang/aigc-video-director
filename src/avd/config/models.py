@@ -84,7 +84,12 @@ class ComposeConfig(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
     container: Literal["mp4", "mkv", "webm"] = "mp4"
-    video_codec: Literal["libx264", "libopenh264", "libx265", "h264_nvenc"] = "libopenh264"
+    # libx264 is the only H.264 encoder present in stock ffmpeg builds
+    # (Ubuntu/Debian/Fedora packages and the common static builds). libopenh264
+    # is Cisco's OpenH264 and has to be downloaded separately, and h264_nvenc
+    # needs an NVIDIA GPU, so neither is a safe default: selecting them fails
+    # with "Error selecting an encoder / Encoder not found".
+    video_codec: Literal["libx264", "libopenh264", "libx265", "h264_nvenc"] = "libx264"
     audio_codec: Literal["aac", "libopus", "none"] = "aac"
     crf: int = Field(default=18, ge=0, le=51)
     preset: Literal["ultrafast", "veryfast", "faster", "fast", "medium", "slow"] = "fast"

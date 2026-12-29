@@ -27,12 +27,13 @@ def test_asset_dedup_and_snapshot(tmp_path):
 
 
 @pytest.mark.integration
+@pytest.mark.requires_ffmpeg
 def test_end_to_end_incremental_render(tmp_path):
     cfg = ProjectConfig.from_json(json.dumps({
         "name": "sample",
         "render": {"width": 160, "height": 284, "fps": 6},
         "audio": {"tts_backend": "silent"},
-        "compose": {"audio_codec": "none", "video_codec": "libopenh264", "preset": "ultrafast", "crf": 30},
+        "compose": {"audio_codec": "none", "video_codec": "libx264", "preset": "ultrafast", "crf": 30},
     }))
     lines, shots = parse_script("第一句概念。\n第二句展开。\n第三句收束。")
     from avd.domain.scene import Project

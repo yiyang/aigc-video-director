@@ -44,7 +44,7 @@
   },
   "compose": {
     "container": "mp4",
-    "video_codec": "libopenh264",
+    "video_codec": "libx264",
     "audio_codec": "aac",
     "crf": 20,
     "preset": "fast",

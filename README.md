@@ -20,6 +20,12 @@ python3 -m avd.cli.app preview my_video --port 8765
 
 > `voice` 需要联网调用 TTS（默认 edge-tts）。离线环境把 `audio.tts_backend` 设为 `silent`，流程其余部分不变。
 
+> **前置依赖**：`voice` / `render` 需要 `ffmpeg` 与 `ffprobe` 在 `PATH` 上，且所用 ffmpeg 构建需**自带 H.264 编码器**。
+> 发行版自带的 ffmpeg 包不保证包含 `libx264`（部分 Ubuntu 版本即缺失），缺失时报错为
+> `Error selecting an encoder / Encoder not found`。可用 `ffmpeg -hide_banner -encoders | grep libx264` 自检；
+> 若缺失，装 `libx264-dev`（apt）或改用自带编码器的静态构建。默认 `compose.video_codec` 为 `libx264`；
+> `libopenh264` 需另行安装 Cisco 的 OpenH264 库，`h264_nvenc` 需 NVIDIA GPU。
+
 ## 工作流
 
 ```
