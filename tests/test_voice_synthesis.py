@@ -4,6 +4,8 @@ from __future__ import annotations
 
 from pathlib import Path
 
+import pytest
+
 from avd.audio.synthesis import (
     block_cache_key,
     group_blocks,
@@ -62,6 +64,7 @@ def test_block_cache_key_changes_with_voice_and_speed() -> None:
     assert a == block_cache_key("文本", "zh-CN-XiaoxiaoNeural", 1.0)
 
 
+@pytest.mark.requires_ffmpeg
 def test_silent_backend_produces_master_and_timings(tmp_path: Path) -> None:
     cfg = AudioConfig(tts_backend="silent", tts_unit="sentence", sample_rate=16000)
     lines = _lines(["第一句话。", "第二句话。"])
@@ -77,6 +80,7 @@ def test_silent_backend_produces_master_and_timings(tmp_path: Path) -> None:
         assert end > start
 
 
+@pytest.mark.requires_ffmpeg
 def test_synthesized_timings_are_monotonic_and_non_overlapping(tmp_path: Path) -> None:
     cfg = AudioConfig(tts_backend="silent", tts_unit="sentence", sample_rate=16000)
     lines = _lines(["第一句话。", "第二句话。", "第三句话。"])
@@ -87,6 +91,7 @@ def test_synthesized_timings_are_monotonic_and_non_overlapping(tmp_path: Path) -
         assert prev[1] <= nxt[0]
 
 
+@pytest.mark.requires_ffmpeg
 def test_second_run_reuses_cached_blocks(tmp_path: Path) -> None:
     cfg = AudioConfig(tts_backend="silent", tts_unit="sentence", sample_rate=16000)
     lines = _lines(["第一句话。", "第二句话。"])
@@ -101,6 +106,7 @@ def test_second_run_reuses_cached_blocks(tmp_path: Path) -> None:
     assert second.line_timings == first.line_timings
 
 
+@pytest.mark.requires_ffmpeg
 def test_cache_key_includes_voice_so_voice_change_invalidates(tmp_path: Path) -> None:
     lines = _lines(["只有一句。"])
     cfg_a = AudioConfig(tts_backend="silent", tts_unit="sentence", voice="zh-CN-XiaoxiaoNeural")
@@ -111,6 +117,7 @@ def test_cache_key_includes_voice_so_voice_change_invalidates(tmp_path: Path) ->
     assert result.reused_blocks == 0
 
 
+@pytest.mark.requires_ffmpeg
 def test_master_wav_duration_matches_reported_total(tmp_path: Path) -> None:
     import wave
 

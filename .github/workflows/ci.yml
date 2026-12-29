@@ -14,10 +14,21 @@ jobs:
         with:
           python-version: "3.11"
       - name: Install system dependency
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ffmpeg libx264-dev
+      - name: Verify ffmpeg has an H.264 encoder
+        # The distro ffmpeg package does not always ship libx264; without this
+        # check the failure surfaces much later as an opaque
+        # "Error selecting an encoder" from deep inside the render pipeline.
+        run: ffmpeg -hide_banner -encoders | grep -q libx264
       - name: Install package
         run: pip install -e ".[dev]"
       - name: Lint
+        # `|| true` keeps lint advisory. The configured rule set currently has
+        # ~22 findings, mostly B008 (typer.Option defaults, idiomatic) and B905
+        # (zip without strict=, needs a per-call semantic call). Dropping the
+        # `|| true` is worth doing, but as its own change.
         run: ruff check src tests || true
       - name: Test
         run: pytest -q
